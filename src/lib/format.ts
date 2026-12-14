@@ -1,0 +1,77 @@
+/**
+ * Semua format tanggal, waktu, dan uang lewat file ini (lihat CLAUDE.md > Format).
+ * Zona waktu selalu Asia/Jakarta, baik di server maupun browser.
+ */
+import { tz, TZDate } from "@date-fns/tz";
+import { format } from "date-fns";
+
+export const APP_TIMEZONE = "Asia/Jakarta";
+const inJakarta = tz(APP_TIMEZONE);
+
+type DateInput = Date | string | number;
+
+const DB_DATETIME = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/;
+
+/**
+ * Mengubah input menjadi Date. String dari DB (`yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss`)
+ * tidak membawa zona waktu dan dianggap jam dinding Asia/Jakarta.
+ */
+export function toDate(value: DateInput): Date {
+  if (value instanceof Date) return value;
+  if (typeof value === "number") return new Date(value);
+  const match = DB_DATETIME.exec(value.trim());
+  if (match) {
+    const [, y, mo, d, h = "0", mi = "0", s = "0"] = match;
+    return new TZDate(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s), APP_TIMEZONE);
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) throw new Error(`Tanggal tidak valid: ${value}`);
+  return parsed;
+}
+
+/** Data/teknis: `2026-12-13 10:22:39` */
+export function formatDateTimeData(value: DateInput): string {
+  return format(toDate(value), "yyyy-MM-dd HH:mm:ss", { in: inJakarta });
+}
+
+/** Data/teknis tanggal saja: `2026-12-13` */
+export function formatDateData(value: DateInput): string {
+  return format(toDate(value), "yyyy-MM-dd", { in: inJakarta });
+}
+
+/** Label UI: `13 December 2026, 10:22:39` */
+export function formatDateTimeLabel(value: DateInput): string {
+  return format(toDate(value), "d MMMM yyyy, HH:mm:ss", { in: inJakarta });
+}
+
+/** Label UI tanggal saja: `13 December 2026` */
+export function formatDateLabel(value: DateInput): string {
+  return format(toDate(value), "d MMMM yyyy", { in: inJakarta });
+}
+
+/** Tanggal hari ini di Jakarta, `yyyy-MM-dd`. */
+export function todayJakarta(): string {
+  return formatDateData(new Date());
+}
+
+/** Tambah/kurang hari pada tanggal `yyyy-MM-dd` (tanpa terpengaruh zona waktu). */
+export function addDaysToDateString(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number) as [number, number, number];
+  const utc = new Date(Date.UTC(y, m - 1, d + days));
+  return utc.toISOString().slice(0, 10);
+}
+
+/**
+ * Rupiah: `Rp10.000`. Menerima number atau string DECIMAL dari DB ("10000.00").
+ * Desimal hanya ditampilkan bila bukan nol (`Rp10.000,50`).
+ */
+export function formatRupiah(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "-";
+  const str = typeof value === "number" ? value.toFixed(2) : value.trim();
+  const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(str);
+  if (!match) throw new Error(`Nominal tidak valid: ${value}`);
+  const [, sign = "", intPart = "0", fracPart = ""] = match;
+  const grouped = intPart.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const frac = fracPart.replace(/0+$/, "");
+  return `${sign}Rp${grouped}${frac ? `,${frac.padEnd(2, "0").slice(0, 2)}` : ""}`;
+}

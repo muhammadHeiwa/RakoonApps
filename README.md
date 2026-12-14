@@ -1,0 +1,42 @@
+# RakoonApps
+
+Aplikasi web toko jasa joki game (fokus awal Honkai: Star Rail). Aturan proyek ada di `CLAUDE.md` dan `.claude/rules/`.
+
+## Menjalankan di lokal
+
+Prasyarat: Node.js LTS terbaru, pnpm 12+, MySQL 8 / MariaDB (XAMPP).
+
+```bash
+# 1. Database
+mysql -u root < database/db_toko_joki.sql
+
+# 2. Environment
+cp .env.example .env          # lalu isi SESSION_SECRET (min. 32 karakter acak)
+
+# 3. Dependensi (pengaturan keamanan ada di pnpm-workspace.yaml)
+pnpm install
+pnpm check:lockfile           # cek daftar paket terlarang
+
+# 4. Password admin (hash di data contoh hanya placeholder)
+pnpm admin:set-password owner
+pnpm admin:set-password admin
+
+# 5. Jalankan
+pnpm dev                      # http://localhost:3000/admin
+```
+
+## Skrip
+
+| Skrip | Fungsi |
+|---|---|
+| `pnpm dev` / `build` / `start` | Next.js |
+| `pnpm typecheck` / `lint` / `test` | TypeScript, ESLint, Vitest |
+| `pnpm check:lockfile` | memeriksa `pnpm-lock.yaml` terhadap daftar paket terlarang |
+| `pnpm admin:set-password <username>` | mengisi password admin (bcrypt) |
+| `pnpm db:pull` | introspeksi skema (lihat catatan di bawah) |
+
+## Catatan database
+
+- Sumber kebenaran skema: `database/db_toko_joki.sql`. Perubahan skema → file baru di `database/migrations/` + terapkan juga ke file SQL utama.
+- `src/server/db/schema.ts` dibuat dari `drizzle-kit pull` lalu dirapikan manual. Jangan pakai `drizzle-kit push/generate/migrate`.
+- Pada MariaDB (XAMPP), `drizzle-kit pull` gagal membaca CHECK constraint (nama kolom `information_schema` huruf kecil) dan kehilangan primary key/UNSIGNED. Di MySQL 8 hal ini tidak terjadi. Hasil mentah pull ditulis ke `.drizzle-pull/` (tidak di-commit).

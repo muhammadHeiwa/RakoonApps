@@ -1,0 +1,21 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# env (kecuali contoh)
+.env*
+!.env.example
+
+# file bukti pembayaran & storage lokal
+storage/
+
+.DS_Store
+*.log
+.vscode/
+
+# hasil mentah drizzle-kit pull
+.drizzle-pull/

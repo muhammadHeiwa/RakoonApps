@@ -1,0 +1,157 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Mode gelap lewat class .dark di <html> (diset dari cookie / preferensi sistem). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Token desain RakoonApps (lihat .claude/rules/design.md).
+ * Komponen HANYA memakai token ini lewat kelas Tailwind (bg-primary, text-muted-foreground, ...),
+ * jangan hex langsung.
+ */
+:root {
+  --background: #f5f8f7;
+  --surface: #ffffff;
+  --card: var(--surface);
+  --card-foreground: #10201a;
+  --popover: var(--surface);
+  --popover-foreground: #10201a;
+  --border: #dce5e1;
+  --input: #dce5e1;
+  --foreground: #10201a;
+  --muted: #edf1ef;
+  --muted-foreground: #56665f;
+  --primary: #17734f;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e2f3ea;
+  --secondary: #2563c9;
+  --secondary-foreground: #ffffff;
+  --secondary-soft: #e6eefb;
+  --accent: var(--primary-soft);
+  --accent-foreground: #17734f;
+  --accent-mint: #5cc6a8;
+  --destructive: #a12b2b;
+  --destructive-foreground: #ffffff;
+  --ring: #17734f;
+  --brand-gradient: linear-gradient(135deg, #2e9e6a 0%, #3ba7a0 45%, #2f6fd6 100%);
+
+  /* Status (terpisah dari warna brand) */
+  --status-success-bg: #e2f3ea;
+  --status-success-fg: #17734f;
+  --status-info-bg: #e6eefb;
+  --status-info-fg: #1e54ad;
+  --status-warning-bg: #fcefd9;
+  --status-warning-fg: #8f5500;
+  --status-danger-bg: #fbe4e4;
+  --status-danger-fg: #a12b2b;
+  --status-neutral-bg: #edf1ef;
+  --status-neutral-fg: #56665f;
+}
+
+.dark {
+  --background: #0c1311;
+  --surface: #141d1a;
+  --card: var(--surface);
+  --card-foreground: #e8f0ec;
+  --popover: var(--surface);
+  --popover-foreground: #e8f0ec;
+  --border: #26332e;
+  --input: #26332e;
+  --foreground: #e8f0ec;
+  --muted: #1f2a26;
+  --muted-foreground: #9db0a8;
+  --primary: #4cc38a;
+  --primary-foreground: #0c1311;
+  --primary-soft: #173027;
+  --secondary: #6fa3f5;
+  --secondary-foreground: #0c1311;
+  --secondary-soft: #182640;
+  --accent: var(--primary-soft);
+  --accent-foreground: #4cc38a;
+  --destructive: #f08a8a;
+  --destructive-foreground: #0c1311;
+  --ring: #4cc38a;
+
+  --status-success-bg: #173027;
+  --status-success-fg: #4cc38a;
+  --status-info-bg: #182640;
+  --status-info-fg: #6fa3f5;
+  --status-warning-bg: #3a2a12;
+  --status-warning-fg: #f2b35b;
+  --status-danger-bg: #3a1818;
+  --status-danger-fg: #f08a8a;
+  --status-neutral-bg: #1f2a26;
+  --status-neutral-fg: #9db0a8;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-soft: var(--secondary-soft);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-mint: var(--accent-mint);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-ring: var(--ring);
+
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-success-fg: var(--status-success-fg);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-info-fg: var(--status-info-fg);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-warning-fg: var(--status-warning-fg);
+  --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-danger-fg: var(--status-danger-fg);
+  --color-status-neutral-bg: var(--status-neutral-bg);
+  --color-status-neutral-fg: var(--status-neutral-fg);
+
+  /* Tipografi: Inter untuk body/UI, Nunito untuk heading & angka besar */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-nunito), var(--font-inter), ui-sans-serif, sans-serif;
+
+  /* Radius: kartu 12px, input/tombol 8px, chip/badge 999px */
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-pill: 999px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading font-extrabold tracking-tight;
+  }
+}
+
+@utility bg-brand-gradient {
+  background-image: var(--brand-gradient);
+}

@@ -1,0 +1,23 @@
+# pnpm 12 tidak membaca field "pnpm" di package.json; setting install ada di sini.
+# Lihat .claude/rules/dependencies.md.
+
+# Versi baru baru boleh dipasang setelah berumur 7 hari (dalam menit).
+minimumReleaseAge: 10080
+
+# Lifecycle script dependensi diblokir kecuali yang diizinkan di sini.
+allowBuilds:
+  sharp: true
+  esbuild: true
+  unrs-resolver: true
+
+# Kunci versi aman dari kampanye supply chain Agustus 2026 ("Shai-Hulud").
+# Selector rentang dipakai agar major lama (mis. keyv 4 untuk ESLint 9) tidak ikut dipaksa.
+overrides:
+  "keyv@>=5.6.1": 5.6.0
+  "flat-cache@>=6.1.24": 6.1.23
+  "file-entry-cache@>=11.1.6": 11.1.5
+  "cache-manager@>=7.2.10": 7.2.9
+  "cacheable-request@>=13.0.20": 13.0.19
+  "cacheable@>=2.5.1": 2.5.0
+  "@cacheable/utils@>=2.5.1": 2.5.0
+  "@cacheable/memory@>=2.2.1": 2.2.0

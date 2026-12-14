@@ -1,0 +1,72 @@
+---
+paths:
+  - "src/app/**/*.tsx"
+  - "src/app/**/*.css"
+  - "src/components/**/*"
+  - "src/styles/**/*"
+  - "tailwind.config.*"
+  - "components.json"
+  - "public/brand/**/*"
+---
+
+# Desain UI — RakoonApps
+
+## Brand
+- Nama aplikasi: **RakoonApps**.
+- Logo: maskot rakun berhoodie hijau memegang pena dan kertas, di depan lingkaran gradasi mint → biru. Wordmark "Rakoon" hijau tua, "Apps" biru, outline putih.
+- File logo disediakan pemilik di `public/brand/rakoonapps-logo.png`. Buat versi ikon persegi untuk favicon/sidebar bila tersedia. **Jangan menggambar ulang maskot dengan SVG buatan sendiri.**
+- Kesan: ramah, rapi, bisa dipercaya. Tema netral untuk game apa pun, tanpa ornamen khas HSR.
+
+## Warna
+Tema **hijau–biru** dengan gradasi brand sebagai aksen. Definisikan sebagai CSS variable (format shadcn), gunakan lewat token, jangan hex langsung di komponen.
+
+| Token | Light | Dark | Kegunaan |
+|---|---|---|---|
+| `--background` | `#F5F8F7` | `#0C1311` | latar halaman |
+| `--surface` / `--card` | `#FFFFFF` | `#141D1A` | kartu, panel, tabel |
+| `--border` | `#DCE5E1` | `#26332E` | garis |
+| `--foreground` | `#10201A` | `#E8F0EC` | teks utama |
+| `--muted-foreground` | `#56665F` | `#9DB0A8` | teks sekunder |
+| `--primary` | `#17734F` | `#4CC38A` | tombol utama, link, menu aktif |
+| `--primary-foreground` | `#FFFFFF` | `#0C1311` | teks di atas primary |
+| `--primary-soft` | `#E2F3EA` | `#173027` | latar chip/menu aktif |
+| `--secondary` | `#2563C9` | `#6FA3F5` | aksi sekunder, info, grafik |
+| `--secondary-soft` | `#E6EEFB` | `#182640` | latar badge info |
+| `--accent-mint` | `#5CC6A8` | `#5CC6A8` | aksen dekoratif kecil |
+| `--brand-gradient` | `linear-gradient(135deg, #2E9E6A 0%, #3BA7A0 45%, #2F6FD6 100%)` | sama | aksen brand |
+
+Status (terpisah dari warna brand):
+| Status | Light (bg / teks) | Dark (bg / teks) |
+|---|---|---|
+| Sukses / Selesai / Lunas | `#E2F3EA` / `#17734F` | `#173027` / `#4CC38A` |
+| Info / Dikerjakan | `#E6EEFB` / `#1E54AD` | `#182640` / `#6FA3F5` |
+| Peringatan / Menunggu bayar / Terlewat | `#FCEFD9` / `#8F5500` | `#3A2A12` / `#F2B35B` |
+| Bahaya / Dibatalkan | `#FBE4E4` / `#A12B2B` | `#3A1818` / `#F08A8A` |
+| Netral / Nonaktif / Antre | `#EDF1EF` / `#56665F` | `#1F2A26` / `#9DB0A8` |
+
+Aturan:
+- Gradasi brand hanya sebagai **aksen**: garis tipis di atas header publik, hero kecil di pricelist, indikator menu aktif, batang grafik periode berjalan. Bukan latar halaman penuh atau latar teks panjang.
+- Teks wajib kontras ≥ 4.5:1 di kedua tema. Teks di atas gradasi hanya jika putih, tebal, dan ≥ 18px.
+- Grafik: periode berjalan `--primary`, periode lain `--secondary` dengan opacity ~55%.
+- Mode terang & gelap wajib ada: default mengikuti sistem, toggle manual disimpan di cookie.
+
+## Tipografi
+- Heading & angka besar: **Nunito** 700–800 (selaras dengan wordmark yang membulat).
+- Body & UI: **Inter** 400/500/600.
+- Muat lewat `next/font/google`.
+- Ukuran dasar 15px. H1 28–34px, judul kartu 16–18px, label 13px, badge 12px.
+
+## Bentuk & komponen
+- Radius: kartu 12px, input/tombol 8px, chip/badge 999px.
+- Kartu: `--surface`, border 1px `--border`, tanpa bayangan berat.
+- Tombol utama `--primary`, sekunder outline `--border`, aksi positif kedua (mis. "+ Simulasi") outline `--primary`.
+- Target sentuh minimal 44px di halaman publik.
+- Ikon lucide-react, 16–20px. Tanpa emoji di UI.
+
+## Layout
+- **Publik (mobile-first)**: header (logo + nama, menu Pricelist / Cek pesanan, toggle tema). Pricelist: chip filter kategori, kartu produk dalam grid `auto-fill minmax(240px, 1fr)`, panel simulasi di samping (desktop) atau di bawah/sheet (mobile). Kontainer maks 1200px.
+- **Admin (desktop-first)**: sidebar kiri 240–260px (logo, Dashboard [owner], Pesanan, Input order, Master data: Produk & kategori, Game & patch, Pelanggan, Admin) dan konten di kanan. Tetap bisa dipakai di tablet/HP: sidebar jadi drawer, tabel bisa digeser horizontal.
+
+## Referensi layar
+Wireframe ada di canvas "Desain UI toko joki" (Pricelist + simulasi, Cek pesanan, Dashboard owner, Master data produk, Input order & pembayaran, Detail order & log progres).
+**Gunakan hanya untuk struktur dan alur.** Warna biru `#2F5BEA`, font Space Grotesk, dan placeholder `[NAMA TOKO]` di canvas sudah usang. Ikuti file ini untuk tampilan.
