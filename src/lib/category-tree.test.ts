@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCategoryTree, flattenTree, getDescendantIds, wouldCreateCycle, type CategoryRow } from "./category-tree";
+import { buildCategoryTree, flattenTree, getDescendantIds, wouldCreateCycle, type CategoryRow } from "@/lib/category-tree";
 
 const rows: CategoryRow[] = [
   { categoryId: 1, parentId: null, categoryName: "Exploring", sortOrder: 1, isActive: 1 },

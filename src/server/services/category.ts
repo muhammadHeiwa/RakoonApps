@@ -3,7 +3,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { categorySchema, type CategoryInput } from "@/lib/validation/master";
 import { db, type Tx } from "@/server/db";
 import { tbCategory, tbProduct } from "@/server/db/schema";
-import { buildCategoryTree, type CategoryRow, wouldCreateCycle } from "./category-tree";
+import { buildCategoryTree, type CategoryRow, wouldCreateCycle } from "@/lib/category-tree";
 import { ServiceError, toServiceError } from "./errors";
 
 export type CategoryListRow = CategoryRow & { gameId: number; productCount: number };
