@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { patchSchema, productSchema, type ProductInput } from "./master";
+
+const baseProduct: ProductInput = {
+  categoryId: "2",
+  patchId: "",
+  productName: "Planet A - Area 9",
+  serviceType: "one_time",
+  isManualPrice: false,
+  price: "10000",
+  minQty: "1",
+  estimatedHours: "",
+  description: "",
+  isActive: true,
+};
+
+describe("productSchema", () => {
+  it("mengubah input form menjadi data siap simpan", () => {
+    expect(productSchema.parse(baseProduct)).toEqual({
+      categoryId: 2,
+      patchId: null,
+      productName: "Planet A - Area 9",
+      serviceType: "one_time",
+      unit: "item",
+      isManualPrice: 0,
+      price: "10000",
+      minQty: 1,
+      estimatedHours: null,
+      description: null,
+      isActive: 1,
+    });
+  });
+
+  it("duration selalu per hari", () => {
+    expect(productSchema.parse({ ...baseProduct, serviceType: "duration", minQty: "7" }).unit).toBe("day");
+  });
+
+  it("harga manual -> price NULL walau diisi", () => {
+    const data = productSchema.parse({ ...baseProduct, isManualPrice: true, price: "5000" });
+    expect(data.price).toBeNull();
+    expect(data.isManualPrice).toBe(1);
+  });
+
+  it("harga wajib bila bukan manual, dan harus angka > 0", () => {
+    expect(productSchema.safeParse({ ...baseProduct, price: "" }).success).toBe(false);
+    expect(productSchema.safeParse({ ...baseProduct, price: "10.000" }).success).toBe(false);
+    expect(productSchema.safeParse({ ...baseProduct, price: "0" }).success).toBe(false);
+  });
+
+  it("minimal qty paling kecil 1", () => {
+    expect(productSchema.safeParse({ ...baseProduct, minQty: "0" }).success).toBe(false);
+  });
+});
+
+describe("patchSchema", () => {
+  it("tanggal selesai tidak boleh sebelum mulai", () => {
+    expect(patchSchema.safeParse({ version: "4.9", startDate: "2027-01-14", endDate: "2027-01-01" }).success).toBe(false);
+    expect(patchSchema.parse({ version: "4.9", startDate: "2027-01-14", endDate: "" }).endDate).toBeNull();
+  });
+
+  it("format versi", () => {
+    expect(patchSchema.safeParse({ version: "v4.9", startDate: "2027-01-14", endDate: "" }).success).toBe(false);
+  });
+});
