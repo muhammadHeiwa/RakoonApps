@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Dashboard owner & daftar pesanan menyusul; sementara arahkan ke master data.
+// Dashboard owner menyusul; sementara arahkan ke daftar pesanan.
 export default function AdminHomePage() {
-  redirect("/admin/master/products");
+  redirect("/admin/orders");
 }

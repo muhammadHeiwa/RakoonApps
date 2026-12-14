@@ -35,6 +35,17 @@ pnpm dev                      # http://localhost:3000/admin
 | `pnpm admin:set-password <username>` | mengisi password admin (bcrypt) |
 | `pnpm db:pull` | introspeksi skema (lihat catatan di bawah) |
 
+## Bukti pembayaran
+
+- Disimpan sebagai WebP di `PROOF_STORAGE_DIR` (default `./storage/proofs`, di luar `public/`), hanya bisa dibuka lewat `/api/proofs/[paymentId]` dengan session admin.
+- `proof_path` di DB relatif terhadap folder itu, mis. `2026/12/KRD20261213001ANB9P-X7K2QD.webp`. Path di data contoh (`proofs/...`) hanya ilustrasi; filenya tidak ada.
+- Saat produksi, arahkan `PROOF_STORAGE_DIR` ke folder di luar folder aplikasi (lihat `.claude/rules/deploy.md`).
+- `next build` (output standalone) ikut menyalin `.env` yang ada saat build; jangan build dengan `.env` berisi secret.
+
+## Tes
+
+`pnpm test` menjalankan unit test dan tes integrasi. Tes integrasi membuat ulang database `db_toko_joki_test` dari `database/db_toko_joki.sql` dan menulis bukti ke folder sementara OS; database dev tidak disentuh.
+
 ## Catatan database
 
 - Sumber kebenaran skema: `database/db_toko_joki.sql`. Perubahan skema → file baru di `database/migrations/` + terapkan juga ke file SQL utama.

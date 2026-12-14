@@ -22,8 +22,8 @@ const NAV: NavGroup[] = [
   {
     items: [
       { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboardIcon, ownerOnly: true, soon: true },
-      { href: "/admin/orders", label: "Pesanan", icon: ClipboardListIcon, soon: true },
-      { href: "/admin/orders/new", label: "Input order", icon: PlusSquareIcon, soon: true },
+      { href: "/admin/orders", label: "Pesanan", icon: ClipboardListIcon },
+      { href: "/admin/orders/new", label: "Input order", icon: PlusSquareIcon },
     ],
   },
   {
@@ -37,8 +37,17 @@ const NAV: NavGroup[] = [
   },
 ];
 
+/** Menu aktif = href terpanjang yang cocok (mis. /admin/orders/new tidak ikut menyalakan /admin/orders). */
+function activeHref(pathname: string): string | null {
+  const matches = NAV.flatMap((group) => group.items)
+    .filter((item) => !item.soon && (pathname === item.href || pathname.startsWith(`${item.href}/`)))
+    .map((item) => item.href);
+  return matches.sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
 export function AdminNav({ role, onNavigate }: { role: AdminRole; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const currentHref = activeHref(pathname);
 
   return (
     <nav className="flex flex-col gap-5 px-3" aria-label="Menu admin">
@@ -52,7 +61,7 @@ export function AdminNav({ role, onNavigate }: { role: AdminRole; onNavigate?: (
           {group.items
             .filter((item) => !item.ownerOnly || role === "owner")
             .map((item) => {
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const active = item.href === currentHref;
               const Icon = item.icon;
               if (item.soon) {
                 return (

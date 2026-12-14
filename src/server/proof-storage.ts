@@ -9,13 +9,13 @@ import sharp from "sharp";
  * proof_path di DB relatif terhadap folder ini, mis. "2026/12/KRD20261213001ANB9P-X7K2QD.webp".
  */
 export function proofStorageRoot(): string {
-  return path.resolve(process.cwd(), process.env.PROOF_STORAGE_DIR ?? "./storage/proofs");
+  return path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.PROOF_STORAGE_DIR ?? "./storage/proofs");
 }
 
 /** Path absolut yang dijamin tetap di dalam folder penyimpanan (cegah path traversal). */
 export function resolveProofPath(relativePath: string): string {
   const root = proofStorageRoot();
-  const absolute = path.resolve(root, relativePath);
+  const absolute = path.resolve(/* turbopackIgnore: true */ root, relativePath);
   if (!absolute.startsWith(root + path.sep)) throw new Error("Path bukti tidak valid.");
   return absolute;
 }
