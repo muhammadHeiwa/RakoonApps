@@ -1,0 +1,502 @@
+import "server-only";
+import { and, asc, count, desc, eq, inArray, isNull, like, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/mysql-core";
+import { formatDateTimeData } from "@/lib/format";
+import { canTransition, isFinalStatus, type DetailStatus, type OrderStatus } from "@/lib/status";
+import {
+  accountSchema,
+  addOrderItemSchema,
+  createOrderSchema,
+  detailStatusSchema,
+  orderInfoSchema,
+  orderStatusSchema,
+  type AccountInput,
+  type AddOrderItemInput,
+  type CreateOrderInput,
+  type OrderInfoInput,
+} from "@/lib/validation/order";
+import { db, type Tx } from "@/server/db";
+import {
+  tbAdmin,
+  tbCategory,
+  tbCustomer,
+  tbGame,
+  tbOrder,
+  tbOrderAccount,
+  tbOrderDetail,
+  tbPackageItem,
+  tbPayment,
+  tbProduct,
+  viewActivePricelist,
+} from "@/server/db/schema";
+import { getOrCreateCustomer } from "./customer";
+import { ER_DUP_ENTRY, mysqlErrno, ServiceError, toServiceError } from "./errors";
+import { generateOrderCode } from "./order-code";
+import {
+  durationEndDate,
+  ItemRuleError,
+  planOrderItem,
+  type ItemRequest,
+  type OrderableProduct,
+  type PackageContent,
+} from "./order-items";
+
+// ------------------------------------------------------------------ produk yang bisa dipesan
+
+/** Produk aktif suatu game (sumber: view_active_pricelist, sama dengan pricelist publik). */
+export async function listOrderableProducts(gameId: number) {
+  return db
+    .select({
+      productId: viewActivePricelist.productId,
+      productName: viewActivePricelist.productName,
+      category: viewActivePricelist.category,
+      serviceType: viewActivePricelist.serviceType,
+      unit: viewActivePricelist.unit,
+      price: viewActivePricelist.price,
+      isManualPrice: viewActivePricelist.isManualPrice,
+      minQty: viewActivePricelist.minQty,
+      patch: viewActivePricelist.patch,
+    })
+    .from(viewActivePricelist)
+    .innerJoin(tbProduct, eq(tbProduct.productId, viewActivePricelist.productId))
+    .innerJoin(tbCategory, eq(tbCategory.categoryId, tbProduct.categoryId))
+    .where(eq(tbCategory.gameId, gameId))
+    .orderBy(asc(viewActivePricelist.category), asc(viewActivePricelist.productName));
+}
+export type OrderableProductRow = Awaited<ReturnType<typeof listOrderableProducts>>[number];
+
+async function loadProductContext(tx: Tx, gameId: number, productIds: number[]) {
+  const ids = [...new Set(productIds)];
+  const products = new Map<number, OrderableProduct>();
+  if (ids.length === 0) return { products, packageContents: [] as PackageContent[] };
+
+  const rows = await tx
+    .select({
+      productId: viewActivePricelist.productId,
+      productName: viewActivePricelist.productName,
+      serviceType: viewActivePricelist.serviceType,
+      unit: viewActivePricelist.unit,
+      price: viewActivePricelist.price,
+      isManualPrice: viewActivePricelist.isManualPrice,
+      minQty: viewActivePricelist.minQty,
+    })
+    .from(viewActivePricelist)
+    .innerJoin(tbProduct, eq(tbProduct.productId, viewActivePricelist.productId))
+    .innerJoin(tbCategory, eq(tbCategory.categoryId, tbProduct.categoryId))
+    .where(and(eq(tbCategory.gameId, gameId), inArray(viewActivePricelist.productId, ids)));
+  for (const row of rows) products.set(row.productId, row);
+
+  const packageIds = rows.filter((r) => r.serviceType === "package").map((r) => r.productId);
+  const packageContents =
+    packageIds.length === 0
+      ? []
+      : await tx
+          .select({
+            packageId: tbPackageItem.packageId,
+            itemProductId: tbPackageItem.itemProductId,
+            productName: tbProduct.productName,
+            serviceType: tbProduct.serviceType,
+            qty: tbPackageItem.qty,
+          })
+          .from(tbPackageItem)
+          .innerJoin(tbProduct, eq(tbProduct.productId, tbPackageItem.itemProductId))
+          .where(inArray(tbPackageItem.packageId, packageIds))
+          .orderBy(asc(tbProduct.productName));
+  return { products, packageContents };
+}
+
+/** Sisipkan satu item (dan anak paketnya) ke order. */
+async function insertItem(
+  tx: Tx,
+  orderId: number,
+  orderAccountId: number,
+  item: ItemRequest,
+  context: Awaited<ReturnType<typeof loadProductContext>>,
+) {
+  let planned;
+  try {
+    planned = planOrderItem(item, context.products.get(item.productId), context.packageContents);
+  } catch (err) {
+    if (err instanceof ItemRuleError) throw new ServiceError(err.message);
+    throw err;
+  }
+  const [parent] = await tx.insert(tbOrderDetail).values({ orderId, orderAccountId, ...planned.line });
+  if (planned.children.length > 0) {
+    await tx.insert(tbOrderDetail).values(
+      planned.children.map((child) => ({
+        orderId,
+        orderAccountId,
+        parentDetailId: parent.insertId,
+        ...child,
+      })),
+    );
+  }
+}
+
+/** total_price = jumlah subtotal semua baris (anak paket bernilai 0). */
+async function recalcOrderTotal(tx: Tx, orderId: number) {
+  await tx
+    .update(tbOrder)
+    .set({
+      totalPrice: sql`(SELECT COALESCE(SUM(tb_order_detail.subtotal), 0) FROM tb_order_detail WHERE tb_order_detail.order_id = ${orderId})`,
+    })
+    .where(eq(tbOrder.orderId, orderId));
+}
+
+async function lockOrder(tx: Tx, orderId: number) {
+  const [order] = await tx.select().from(tbOrder).where(eq(tbOrder.orderId, orderId)).for("update");
+  if (!order) throw new ServiceError("Order tidak ditemukan.");
+  return order;
+}
+
+function assertPending(status: OrderStatus) {
+  if (status !== "pending_payment") {
+    throw new ServiceError("Item hanya bisa diubah selama order menunggu pembayaran.");
+  }
+}
+
+function assertNotFinal(status: OrderStatus) {
+  if (isFinalStatus(status)) throw new ServiceError("Order sudah selesai/dibatalkan dan tidak bisa diubah.");
+}
+
+// ------------------------------------------------------------------ buat order
+
+const isOrderCodeConflict = (err: unknown) => {
+  if (mysqlErrno(err) !== ER_DUP_ENTRY) return false;
+  const text = JSON.stringify(err, Object.getOwnPropertyNames(err ?? {})) + String((err as Error)?.cause ?? "");
+  return text.includes("order_code");
+};
+
+export async function createOrder(adminId: number, input: CreateOrderInput) {
+  const data = createOrderSchema.parse(input);
+
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await db.transaction(async (tx) => {
+        const [game] = await tx
+          .select({ isActive: tbGame.isActive })
+          .from(tbGame)
+          .where(eq(tbGame.gameId, data.gameId))
+          .limit(1);
+        if (!game) throw new ServiceError("Game tidak ditemukan.");
+        if (game.isActive !== 1) throw new ServiceError("Game nonaktif.");
+
+        const customerId = await getOrCreateCustomer(tx, input.customer);
+        const now = new Date();
+        const orderCode = await generateOrderCode(tx, now);
+        const [orderResult] = await tx.insert(tbOrder).values({
+          orderCode,
+          customerId,
+          adminId,
+          gameId: data.gameId,
+          orderDate: formatDateTimeData(now),
+          estimatedCompletion: data.estimatedCompletion,
+          notes: data.notes,
+        });
+        const orderId = orderResult.insertId;
+
+        const accountIds = new Map<string, number>();
+        for (const account of data.accounts) {
+          const { key, ...values } = account;
+          const [result] = await tx.insert(tbOrderAccount).values({ orderId, ...values });
+          accountIds.set(key, result.insertId);
+        }
+
+        const context = await loadProductContext(
+          tx,
+          data.gameId,
+          data.items.map((i) => i.productId),
+        );
+        for (const item of data.items) {
+          await insertItem(tx, orderId, accountIds.get(item.accountKey)!, item, context);
+        }
+        await recalcOrderTotal(tx, orderId);
+        return { orderId, orderCode };
+      });
+    } catch (err) {
+      if (attempt < 3 && isOrderCodeConflict(err)) continue; // ulangi bila kode bentrok
+      throw toServiceError(err, { duplicate: "Discord ID sudah dipakai pelanggan lain." });
+    }
+  }
+}
+
+// ------------------------------------------------------------------ baca order
+
+export type OrderListFilter = { status?: OrderStatus; q?: string; page?: number };
+export const ORDER_PAGE_SIZE = 30;
+
+export async function listOrders(filter: OrderListFilter) {
+  const conditions: SQL[] = [];
+  if (filter.status) conditions.push(eq(tbOrder.orderStatus, filter.status));
+  const q = filter.q?.trim();
+  if (q) {
+    const pattern = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
+    conditions.push(
+      or(
+        like(tbOrder.orderCode, pattern),
+        like(tbCustomer.customerName, pattern),
+        like(tbCustomer.whatsappNumber, pattern),
+      )!,
+    );
+  }
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const page = Math.max(1, filter.page ?? 1);
+
+  const [rows, [total]] = await Promise.all([
+    db
+      .select({
+        orderId: tbOrder.orderId,
+        orderCode: tbOrder.orderCode,
+        orderDate: tbOrder.orderDate,
+        orderStatus: tbOrder.orderStatus,
+        totalPrice: tbOrder.totalPrice,
+        estimatedCompletion: tbOrder.estimatedCompletion,
+        customerName: tbCustomer.customerName,
+        whatsappNumber: tbCustomer.whatsappNumber,
+        gameCode: tbGame.gameCode,
+        accountCount: sql<number>`(SELECT COUNT(*) FROM tb_order_account WHERE tb_order_account.order_id = ${tbOrder.orderId})`.mapWith(
+          Number,
+        ),
+      })
+      .from(tbOrder)
+      .innerJoin(tbCustomer, eq(tbCustomer.customerId, tbOrder.customerId))
+      .innerJoin(tbGame, eq(tbGame.gameId, tbOrder.gameId))
+      .where(where)
+      .orderBy(desc(tbOrder.orderDate), desc(tbOrder.orderId))
+      .limit(ORDER_PAGE_SIZE)
+      .offset((page - 1) * ORDER_PAGE_SIZE),
+    db
+      .select({ value: count() })
+      .from(tbOrder)
+      .innerJoin(tbCustomer, eq(tbCustomer.customerId, tbOrder.customerId))
+      .where(where),
+  ]);
+  return { rows, total: total?.value ?? 0, page, pageSize: ORDER_PAGE_SIZE };
+}
+
+export async function getOrderDetail(orderId: number) {
+  const uploader = alias(tbAdmin, "uploader");
+  const [order] = await db
+    .select({
+      orderId: tbOrder.orderId,
+      orderCode: tbOrder.orderCode,
+      orderDate: tbOrder.orderDate,
+      orderStatus: tbOrder.orderStatus,
+      totalPrice: tbOrder.totalPrice,
+      estimatedCompletion: tbOrder.estimatedCompletion,
+      notes: tbOrder.notes,
+      gameId: tbOrder.gameId,
+      gameName: tbGame.gameName,
+      adminName: tbAdmin.adminName,
+      customerId: tbCustomer.customerId,
+      customerName: tbCustomer.customerName,
+      whatsappNumber: tbCustomer.whatsappNumber,
+      discordId: tbCustomer.discordId,
+      discordUsername: tbCustomer.discordUsername,
+    })
+    .from(tbOrder)
+    .innerJoin(tbCustomer, eq(tbCustomer.customerId, tbOrder.customerId))
+    .innerJoin(tbGame, eq(tbGame.gameId, tbOrder.gameId))
+    .innerJoin(tbAdmin, eq(tbAdmin.adminId, tbOrder.adminId))
+    .where(eq(tbOrder.orderId, orderId))
+    .limit(1);
+  if (!order) return null;
+
+  const [accounts, details, [payment]] = await Promise.all([
+    db
+      .select({
+        orderAccountId: tbOrderAccount.orderAccountId,
+        accountLabel: tbOrderAccount.accountLabel,
+        gameUid: tbOrderAccount.gameUid,
+        gameServer: tbOrderAccount.gameServer,
+        discordTicketId: tbOrderAccount.discordTicketId,
+        ticketClosedAt: tbOrderAccount.ticketClosedAt,
+      })
+      .from(tbOrderAccount)
+      .where(eq(tbOrderAccount.orderId, orderId))
+      .orderBy(asc(tbOrderAccount.orderAccountId)),
+    db
+      .select({
+        orderDetailId: tbOrderDetail.orderDetailId,
+        orderAccountId: tbOrderDetail.orderAccountId,
+        parentDetailId: tbOrderDetail.parentDetailId,
+        productId: tbOrderDetail.productId,
+        productName: tbOrderDetail.productName,
+        unitPrice: tbOrderDetail.unitPrice,
+        qty: tbOrderDetail.qty,
+        subtotal: tbOrderDetail.subtotal,
+        startDate: tbOrderDetail.startDate,
+        endDate: tbOrderDetail.endDate,
+        detailStatus: tbOrderDetail.detailStatus,
+        serviceType: tbProduct.serviceType,
+        unit: tbProduct.unit,
+      })
+      .from(tbOrderDetail)
+      .innerJoin(tbProduct, eq(tbProduct.productId, tbOrderDetail.productId))
+      .where(eq(tbOrderDetail.orderId, orderId))
+      .orderBy(asc(tbOrderDetail.orderDetailId)),
+    db
+      .select({
+        paymentId: tbPayment.paymentId,
+        paymentMethod: tbPayment.paymentMethod,
+        amount: tbPayment.amount,
+        proofPath: tbPayment.proofPath,
+        proofDeletedAt: tbPayment.proofDeletedAt,
+        paymentDate: tbPayment.paymentDate,
+        uploadedByName: uploader.adminName,
+      })
+      .from(tbPayment)
+      .leftJoin(uploader, eq(uploader.adminId, tbPayment.uploadedBy))
+      .where(eq(tbPayment.orderId, orderId))
+      .limit(1),
+  ]);
+
+  return { ...order, accounts, details, payment: payment ?? null };
+}
+export type OrderDetail = NonNullable<Awaited<ReturnType<typeof getOrderDetail>>>;
+
+// ------------------------------------------------------------------ ubah order
+
+export async function updateOrderInfo(orderId: number, input: OrderInfoInput) {
+  const data = orderInfoSchema.parse(input);
+  await db.transaction(async (tx) => {
+    const order = await lockOrder(tx, orderId);
+    assertNotFinal(order.orderStatus);
+    await tx.update(tbOrder).set(data).where(eq(tbOrder.orderId, orderId));
+  });
+}
+
+/** Perubahan status manual (alur di lib/status.ts). Lunas hanya lewat upload bukti (trigger DB). */
+export async function changeOrderStatus(orderId: number, status: OrderStatus) {
+  const to = orderStatusSchema.parse(status);
+  await db.transaction(async (tx) => {
+    const order = await lockOrder(tx, orderId);
+    if (!canTransition(order.orderStatus, to)) {
+      throw new ServiceError(
+        to === "paid"
+          ? "Status Lunas diberikan otomatis saat bukti pembayaran diupload."
+          : "Perubahan status ini tidak diizinkan.",
+      );
+    }
+    await tx.update(tbOrder).set({ orderStatus: to }).where(eq(tbOrder.orderId, orderId));
+  });
+}
+
+// akun ---------------------------------------------------------------
+
+export async function addOrderAccount(orderId: number, input: AccountInput) {
+  const data = accountSchema.parse(input);
+  await db.transaction(async (tx) => {
+    const order = await lockOrder(tx, orderId);
+    assertNotFinal(order.orderStatus);
+    await tx.insert(tbOrderAccount).values({ orderId, ...data });
+  });
+}
+
+export async function updateOrderAccount(orderAccountId: number, input: AccountInput) {
+  const data = accountSchema.parse(input);
+  await db.transaction(async (tx) => {
+    const [account] = await tx
+      .select({ orderId: tbOrderAccount.orderId })
+      .from(tbOrderAccount)
+      .where(eq(tbOrderAccount.orderAccountId, orderAccountId))
+      .limit(1);
+    if (!account) throw new ServiceError("Akun tidak ditemukan.");
+    const order = await lockOrder(tx, account.orderId);
+    assertNotFinal(order.orderStatus);
+    await tx.update(tbOrderAccount).set(data).where(eq(tbOrderAccount.orderAccountId, orderAccountId));
+  });
+}
+
+/** Hapus akun (beserta itemnya) hanya saat menunggu bayar; minimal 1 akun tersisa. */
+export async function deleteOrderAccount(orderAccountId: number) {
+  return db.transaction(async (tx) => {
+    const [account] = await tx
+      .select({ orderId: tbOrderAccount.orderId })
+      .from(tbOrderAccount)
+      .where(eq(tbOrderAccount.orderAccountId, orderAccountId))
+      .limit(1);
+    if (!account) throw new ServiceError("Akun tidak ditemukan.");
+    const order = await lockOrder(tx, account.orderId);
+    assertPending(order.orderStatus);
+    const [{ value: accountCount } = { value: 0 }] = await tx
+      .select({ value: count() })
+      .from(tbOrderAccount)
+      .where(eq(tbOrderAccount.orderId, account.orderId));
+    if (accountCount <= 1) throw new ServiceError("Order minimal punya 1 akun.");
+    await tx.delete(tbOrderAccount).where(eq(tbOrderAccount.orderAccountId, orderAccountId));
+    await recalcOrderTotal(tx, account.orderId);
+    return account.orderId;
+  });
+}
+
+// item ---------------------------------------------------------------
+
+export async function addOrderItem(orderId: number, input: AddOrderItemInput) {
+  const data = addOrderItemSchema.parse(input);
+  try {
+    await db.transaction(async (tx) => {
+      const order = await lockOrder(tx, orderId);
+      assertPending(order.orderStatus);
+      const [account] = await tx
+        .select({ id: tbOrderAccount.orderAccountId })
+        .from(tbOrderAccount)
+        .where(and(eq(tbOrderAccount.orderAccountId, data.orderAccountId), eq(tbOrderAccount.orderId, orderId)))
+        .limit(1);
+      if (!account) throw new ServiceError("Akun bukan milik order ini.");
+      const context = await loadProductContext(tx, order.gameId, [data.productId]);
+      await insertItem(tx, orderId, data.orderAccountId, data, context);
+      await recalcOrderTotal(tx, orderId);
+    });
+  } catch (err) {
+    throw toServiceError(err);
+  }
+}
+
+/** Hapus baris utama (anak paket ikut terhapus) saat menunggu bayar; minimal 1 item tersisa. */
+export async function removeOrderItem(orderDetailId: number) {
+  return db.transaction(async (tx) => {
+    const [detail] = await tx
+      .select({ orderId: tbOrderDetail.orderId, parentDetailId: tbOrderDetail.parentDetailId })
+      .from(tbOrderDetail)
+      .where(eq(tbOrderDetail.orderDetailId, orderDetailId))
+      .limit(1);
+    if (!detail) throw new ServiceError("Item tidak ditemukan.");
+    if (detail.parentDetailId !== null) throw new ServiceError("Isi paket tidak bisa dihapus sendiri; hapus paketnya.");
+    const order = await lockOrder(tx, detail.orderId);
+    assertPending(order.orderStatus);
+    const [{ value: topLevel } = { value: 0 }] = await tx
+      .select({ value: count() })
+      .from(tbOrderDetail)
+      .where(and(eq(tbOrderDetail.orderId, detail.orderId), isNull(tbOrderDetail.parentDetailId)));
+    if (topLevel <= 1) throw new ServiceError("Order minimal punya 1 item. Batalkan order bila perlu.");
+    await tx.delete(tbOrderDetail).where(eq(tbOrderDetail.orderDetailId, orderDetailId));
+    await recalcOrderTotal(tx, detail.orderId);
+    return detail.orderId;
+  });
+}
+
+/** Ubah status item dan/atau tanggal mulai (tanggal selesai produk per hari dihitung ulang). */
+export async function updateOrderItem(
+  orderDetailId: number,
+  input: { detailStatus: DetailStatus; startDate: string | null },
+) {
+  const detailStatus = detailStatusSchema.parse(input.detailStatus);
+  const startDate = input.startDate && /^\d{4}-\d{2}-\d{2}$/.test(input.startDate) ? input.startDate : null;
+  return db.transaction(async (tx) => {
+    const [detail] = await tx
+      .select({ orderId: tbOrderDetail.orderId, qty: tbOrderDetail.qty, serviceType: tbProduct.serviceType })
+      .from(tbOrderDetail)
+      .innerJoin(tbProduct, eq(tbProduct.productId, tbOrderDetail.productId))
+      .where(eq(tbOrderDetail.orderDetailId, orderDetailId))
+      .limit(1);
+    if (!detail) throw new ServiceError("Item tidak ditemukan.");
+    const order = await lockOrder(tx, detail.orderId);
+    assertNotFinal(order.orderStatus);
+    await tx
+      .update(tbOrderDetail)
+      .set({ detailStatus, startDate, endDate: durationEndDate(detail.serviceType, startDate, detail.qty) })
+      .where(eq(tbOrderDetail.orderDetailId, orderDetailId));
+    return detail.orderId;
+  });
+}
