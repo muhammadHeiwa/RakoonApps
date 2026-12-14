@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, CalendarDaysIcon, ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -256,6 +256,13 @@ function ItemRow({ line, final, removable, isChild = false }: { line: Detail; fi
       </TableCell>
       <TableCell>
         <div className="flex justify-end gap-1">
+          {line.serviceType === "duration" && line.startDate ? (
+            <Button asChild variant="ghost" size="icon-sm" aria-label={`Log progres ${line.productName}`} title="Log progres">
+              <Link href={`/admin/progress/${line.orderDetailId}`}>
+                <CalendarDaysIcon />
+              </Link>
+            </Button>
+          ) : null}
           {!final ? (
             <ItemEditDialog
               orderDetailId={line.orderDetailId}

@@ -32,6 +32,7 @@ import {
 import { getOrCreateCustomer } from "./customer";
 import { ER_DUP_ENTRY, mysqlErrno, ServiceError, toServiceError } from "./errors";
 import { generateOrderCode } from "./order-code";
+import { countProgressLogs } from "./progress";
 import {
   durationEndDate,
   ItemRuleError,
@@ -485,7 +486,12 @@ export async function updateOrderItem(
   const startDate = input.startDate && /^\d{4}-\d{2}-\d{2}$/.test(input.startDate) ? input.startDate : null;
   return db.transaction(async (tx) => {
     const [detail] = await tx
-      .select({ orderId: tbOrderDetail.orderId, qty: tbOrderDetail.qty, serviceType: tbProduct.serviceType })
+      .select({
+        orderId: tbOrderDetail.orderId,
+        qty: tbOrderDetail.qty,
+        startDate: tbOrderDetail.startDate,
+        serviceType: tbProduct.serviceType,
+      })
       .from(tbOrderDetail)
       .innerJoin(tbProduct, eq(tbProduct.productId, tbOrderDetail.productId))
       .where(eq(tbOrderDetail.orderDetailId, orderDetailId))
@@ -493,6 +499,10 @@ export async function updateOrderItem(
     if (!detail) throw new ServiceError("Item tidak ditemukan.");
     const order = await lockOrder(tx, detail.orderId);
     assertNotFinal(order.orderStatus);
+    // Log progres terikat ke periode item: tanggal mulai dikunci setelah ada log.
+    if (startDate !== detail.startDate && (await countProgressLogs(tx, orderDetailId)) > 0) {
+      throw new ServiceError("Tanggal mulai tidak bisa diubah karena item sudah punya log progres.");
+    }
     await tx
       .update(tbOrderDetail)
       .set({ detailStatus, startDate, endDate: durationEndDate(detail.serviceType, startDate, detail.qty) })

@@ -1,4 +1,4 @@
-import { PlusIcon, SearchIcon } from "lucide-react";
+import { CalendarDaysIcon, PlusIcon, SearchIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OrderStatusBadge } from "@/components/order-status-badge";
@@ -43,11 +43,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
         title="Pesanan"
         description={`${total} pesanan`}
         actions={
-          <Button asChild>
-            <Link href="/admin/orders/new">
-              <PlusIcon /> Input order
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link href="/admin/progress">
+                <CalendarDaysIcon /> Log progres
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/admin/orders/new">
+                <PlusIcon /> Input order
+              </Link>
+            </Button>
+          </>
         }
       />
 
