@@ -3,8 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
-import type { GameInput, PatchInput } from "@/lib/validation/master";
+import {
+  PATCH_VERSION_RE,
+  type GameInput,
+  type PatchInput,
+  type RollingPatchInput,
+} from "@/lib/validation/master";
 import { adminAction } from "@/server/action";
+import { executeRolling, previewRolling, type RollingResult } from "@/server/services/rolling-patch";
 import { createGame, deleteGame, setGameActive, updateGame } from "@/server/services/game";
 import {
   activatePatch,
@@ -85,6 +91,46 @@ export async function setPatchActiveAction(patchId: number, active: boolean): Pr
     const patch = await getPatch(patchId);
     revalidateGames(patch?.gameId);
     return { ok: true, message: active ? "Patch dijadikan patch aktif." : "Patch dinonaktifkan." };
+  });
+}
+
+// ------------------------------------------------------------------ rolling patch
+export type RollingPreviewItem = {
+  productId: number;
+  productName: string;
+  newName: string;
+  serviceType: "one_time" | "duration" | "package";
+  unit: "item" | "day";
+  price: string | null;
+  isManualPrice: number;
+  categoryName: string;
+};
+
+export async function previewRollingAction(
+  oldPatchId: number,
+  newVersion: string,
+): Promise<ActionResult<RollingPreviewItem[]>> {
+  return adminAction(async () => {
+    const version = z
+      .string()
+      .trim()
+      .regex(PATCH_VERSION_RE, "Versi berformat angka, mis. 4.9.")
+      .parse(newVersion);
+    const { products } = await previewRolling(idSchema.parse(oldPatchId), version);
+    return { ok: true, data: products };
+  });
+}
+
+export async function executeRollingAction(input: RollingPatchInput): Promise<ActionResult<RollingResult>> {
+  return adminAction(async () => {
+    const result = await executeRolling(input);
+    const patch = await getPatch(result.newPatchId);
+    revalidateGames(patch?.gameId);
+    return {
+      ok: true,
+      message: `Rolling selesai: ${result.copied} produk disalin, ${result.packageItemsCopied} isi paket disalin.`,
+      data: result,
+    };
   });
 }
 
