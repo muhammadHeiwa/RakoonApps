@@ -42,6 +42,17 @@ pnpm dev                      # http://localhost:3000/admin
 - Saat produksi, arahkan `PROOF_STORAGE_DIR` ke folder di luar folder aplikasi (lihat `.claude/rules/deploy.md`).
 - `next build` (output standalone) ikut menyalin `.env` yang ada saat build; jangan build dengan `.env` berisi secret.
 
+## Rate limit & Nginx
+
+- Login admin (5 gagal / 15 menit per IP + username) dan cek pesanan publik (10 gagal / 15 menit per IP, 5 gagal / 15 menit per kode order) memakai rate limit di memori proses. Hitungan hilang saat aplikasi di-restart dan tidak dibagi antar proses: jalankan pm2 dengan 1 instance.
+- IP dibaca dari `X-Real-IP`, lalu entri terakhir `X-Forwarded-For`. Nginx wajib menimpa header ini agar tidak bisa dipalsukan pengunjung:
+
+  ```nginx
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  ```
+- Jangan buka port aplikasi (3000) ke publik; akses hanya lewat Nginx.
+
 ## Tes
 
 `pnpm test` menjalankan unit test dan tes integrasi. Tes integrasi membuat ulang database `db_toko_joki_test` dari `database/db_toko_joki.sql` dan menulis bukti ke folder sementara OS; database dev tidak disentuh.

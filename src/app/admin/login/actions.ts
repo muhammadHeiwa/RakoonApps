@@ -2,10 +2,10 @@
 
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getSession } from "@/server/auth/session";
+import { getClientIp } from "@/server/client-ip";
 import { db } from "@/server/db";
 import { tbAdmin } from "@/server/db/schema";
 import { checkRateLimit, hitRateLimit, resetRateLimit } from "@/server/rate-limit";
@@ -31,7 +31,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Data tidak valid." };
   const { username, password } = parsed.data;
 
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const ip = await getClientIp();
   const key = `login:${ip}:${username.toLowerCase()}`;
   const limit = checkRateLimit(key, MAX_ATTEMPTS);
   if (!limit.allowed) {

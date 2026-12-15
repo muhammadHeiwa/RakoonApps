@@ -2,7 +2,7 @@ import "server-only";
 
 /**
  * Rate limit sederhana di memori (1 proses Node di VPS, cukup untuk skala ini).
- * Dipakai untuk login admin dan nanti cek pesanan publik.
+ * Dipakai untuk login admin dan cek pesanan publik.
  */
 type Bucket = { count: number; resetAt: number };
 const buckets = new Map<string, Bucket>();

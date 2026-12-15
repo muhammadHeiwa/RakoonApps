@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-// "Cek pesanan" ditambahkan bersama fitur 5.
-const LINKS = [{ href: "/", label: "Pricelist" }];
+const LINKS = [
+  { href: "/", label: "Pricelist" },
+  { href: "/cek-pesanan", label: "Cek pesanan" },
+];
 
 export function PublicNav() {
   const pathname = usePathname();
