@@ -22,7 +22,7 @@ File acuan: `database/db_toko_joki.sql` (12 tabel, 7 view, 1 trigger, contoh dat
 ## Tabel
 - `tb_game`, `tb_patch`: game dan versi patch (status aktif).
 - `tb_category`: pohon kategori (`parent_id`, `sort_order`).
-- `tb_product`: `service_type`, `unit`, `price`, `is_manual_price`, `min_qty`, `estimated_hours`, `patch_id` (NULL = tidak ikut rolling).
+- `tb_product`: `service_type`, `unit`, `price`, `is_manual_price`, `min_qty`, `estimated_hours`, `patch_id` (NULL = tidak ikut rolling), `sort_order` (urutan tampil di dalam kategori).
 - `tb_package_item`: isi produk bertipe `package`.
 - `tb_admin`: `role` `owner` / `admin`, `password_hash` bcrypt.
 - `tb_customer`: `whatsapp_number` unik (identitas pelanggan). `discord_id` + `discord_username` hanya default (akun Discord terakhir dipakai), **tidak UNIQUE** (index biasa `idx_customer_discord`).

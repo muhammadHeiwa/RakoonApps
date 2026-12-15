@@ -102,6 +102,8 @@ export const tbProduct = mysqlTable(
       onUpdate: "cascade",
     }),
     productName: varchar("product_name", { length: 150 }).notNull(),
+    /** Urutan tampil di dalam kategori (pricelist); kecil lebih dulu, seri menurut nama. */
+    sortOrder: smallint("sort_order", { unsigned: true }).notNull().default(0),
     serviceType: mysqlEnum("service_type", SERVICE_TYPES).notNull().default("one_time"),
     unit: mysqlEnum("unit", UNITS).notNull().default("item"),
     price: decimal("price", { precision: 12, scale: 2 }),

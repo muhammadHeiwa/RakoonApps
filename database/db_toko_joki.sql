@@ -51,6 +51,7 @@ CREATE TABLE tb_product (
     category_id     INT UNSIGNED  NOT NULL,
     patch_id        INT UNSIGNED  NULL,                 -- NULL = not part of patch rolling
     product_name    VARCHAR(150)  NOT NULL,
+    sort_order      SMALLINT UNSIGNED NOT NULL DEFAULT 0, -- display order within its category (pricelist)
     service_type    ENUM('one_time','duration','package') NOT NULL DEFAULT 'one_time',
     unit            ENUM('item','day') NOT NULL DEFAULT 'item',
     price           DECIMAL(12,2) NULL,                 -- per unit; NULL when is_manual_price = 1
@@ -378,6 +379,16 @@ INSERT INTO tb_product (product_id, category_id, patch_id, product_name, service
 (13, 12, NULL, 'Daily + Weekly Quest',       'duration', 'day',  4000,   0, 7, 0.75, 1),
 (14, 13, NULL, 'Joki Build Karakter',        'one_time', 'item', NULL,   1, 1, NULL, 1),
 (15, 14, 2,    'Paket Full Patch 4.8',       'package',  'item', 350000, 0, 1, NULL, 1);
+
+-- Initial display order: 1..n per category by product name
+UPDATE tb_product
+JOIN (
+    SELECT tb_product.product_id,
+           ROW_NUMBER() OVER (PARTITION BY tb_product.category_id ORDER BY tb_product.product_name, tb_product.product_id) AS position
+    FROM tb_product
+) AS product_rank ON tb_product.product_id = product_rank.product_id
+SET tb_product.sort_order = product_rank.position,
+    tb_product.updated_at = tb_product.updated_at;
 
 INSERT INTO tb_package_item (package_id, item_product_id, qty) VALUES
 (15, 13, 42),   -- daily + weekly for one patch (6 weeks)
