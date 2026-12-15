@@ -25,7 +25,7 @@ export async function previewRolling(oldPatchId: number, newVersion: string) {
     .from(tbProduct)
     .innerJoin(tbCategory, eq(tbCategory.categoryId, tbProduct.categoryId))
     .where(and(eq(tbProduct.patchId, oldPatchId), eq(tbProduct.isActive, 1)))
-    .orderBy(asc(tbCategory.sortOrder), asc(tbProduct.productName));
+    .orderBy(asc(tbCategory.sortOrder), asc(tbProduct.sortOrder), asc(tbProduct.productName));
 
   return {
     oldPatch,
@@ -101,6 +101,7 @@ export async function executeRolling(input: RollingPatchInput): Promise<RollingR
           categoryId: product.categoryId,
           patchId: newPatchId,
           productName: override.productName,
+          sortOrder: product.sortOrder, // produk patch baru menempati posisi yang sama
           serviceType: product.serviceType,
           unit: product.unit,
           price: isManual ? null : override.price,

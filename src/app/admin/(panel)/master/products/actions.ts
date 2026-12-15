@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
-import type { CategoryInput, PackageItemInput, ProductInput } from "@/lib/validation/master";
+import type { CategoryInput, PackageItemInput, ProductInput, ReorderProductsInput } from "@/lib/validation/master";
 import { adminAction } from "@/server/action";
 import {
   createCategory,
@@ -13,7 +13,7 @@ import {
   updateCategory,
 } from "@/server/services/category";
 import { removePackageItem, upsertPackageItem } from "@/server/services/package";
-import { createProduct, deleteProduct, setProductActive, updateProduct } from "@/server/services/product";
+import { createProduct, deleteProduct, reorderProducts, setProductActive, updateProduct } from "@/server/services/product";
 
 const idSchema = z.number().int().positive();
 
@@ -110,5 +110,14 @@ export async function removePackageItemAction(packageId: number, itemProductId: 
     await removePackageItem(idSchema.parse(packageId), idSchema.parse(itemProductId));
     revalidateProducts(packageId);
     return { ok: true, message: "Item dihapus dari paket." };
+  });
+}
+
+export async function reorderProductsAction(input: ReorderProductsInput): Promise<ActionResult> {
+  return adminAction(async () => {
+    await reorderProducts(input);
+    revalidateProducts();
+    revalidatePath("/");
+    return { ok: true, message: "Urutan produk disimpan." };
   });
 }

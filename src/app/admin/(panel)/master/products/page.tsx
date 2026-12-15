@@ -11,6 +11,7 @@ import { listGameOptions } from "@/server/services/game";
 import { listPatchOptions, listProducts } from "@/server/services/product";
 import { CategoryTreePanel } from "./category-tree-panel";
 import { GameSwitcher } from "./game-switcher";
+import { ProductOrderDialog } from "./product-order-dialog";
 import { ProductTable, type ProductRow } from "./product-table";
 
 export const metadata: Metadata = { title: "Produk & kategori" };
@@ -57,16 +58,36 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
     .filter((p) => !visibleCategoryIds || visibleCategoryIds.has(p.categoryId))
     .map((p) => ({ ...p, categoryPath: pathById.get(p.categoryId) ?? "-" }));
 
+  // Produk yang berada langsung di kategori terpilih, sesuai urutan tampil (untuk dialog urutan).
+  const orderable = selectedCategory
+    ? products
+        .filter((p) => p.categoryId === selectedCategory.categoryId)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.productName.localeCompare(b.productName, "id"))
+        .map(({ productId, productName, isActive }) => ({ productId, productName, isActive }))
+    : [];
+
   const newHref = `/admin/master/products/new?game=${game.gameId}${selectedCategory ? `&category=${selectedCategory.categoryId}` : ""}`;
 
   return (
     <>
       <PageHeader
         title="Produk & kategori"
-        description={selectedCategory ? `Kategori: ${pathById.get(selectedCategory.categoryId)}` : "Semua kategori"}
+        description={
+          selectedCategory
+            ? `Kategori: ${pathById.get(selectedCategory.categoryId)}`
+            : "Semua kategori. Pilih kategori untuk mengatur urutan produknya di pricelist."
+        }
         actions={
           <>
             <GameSwitcher games={games} gameId={game.gameId} />
+            {selectedCategory ? (
+              <ProductOrderDialog
+                key={orderable.map((p) => p.productId).join(",")}
+                categoryId={selectedCategory.categoryId}
+                categoryName={pathById.get(selectedCategory.categoryId) ?? selectedCategory.categoryName}
+                products={orderable}
+              />
+            ) : null}
             <Button asChild>
               <Link href={newHref}>
                 <PlusIcon /> Tambah produk

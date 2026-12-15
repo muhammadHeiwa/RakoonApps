@@ -132,6 +132,18 @@ export const packageItemSchema = z.object({
 });
 export type PackageItemInput = z.input<typeof packageItemSchema>;
 
+// ------------------------------------------------------------------ urutan produk
+/** Urutan baru seluruh produk di satu kategori (id dari atas ke bawah). */
+export const reorderProductsSchema = z.object({
+  categoryId: id,
+  productIds: z
+    .array(id)
+    .min(1, "Tidak ada produk untuk diurutkan.")
+    .max(1000)
+    .refine((ids) => new Set(ids).size === ids.length, "Produk tidak boleh dobel."),
+});
+export type ReorderProductsInput = z.input<typeof reorderProductsSchema>;
+
 // ------------------------------------------------------------------ rolling patch
 export const rollingPatchSchema = z.object({
   oldPatchId: id,

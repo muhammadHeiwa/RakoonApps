@@ -1,6 +1,12 @@
 import "server-only";
 import { asc, desc, eq, sql } from "drizzle-orm";
-import { productSchema, type ProductData, type ProductInput } from "@/lib/validation/master";
+import {
+  productSchema,
+  reorderProductsSchema,
+  type ProductData,
+  type ProductInput,
+  type ReorderProductsInput,
+} from "@/lib/validation/master";
 import { db, type Tx } from "@/server/db";
 import { tbCategory, tbPackageItem, tbPatch, tbProduct } from "@/server/db/schema";
 import { ServiceError, toServiceError } from "./errors";
@@ -15,6 +21,7 @@ export async function listProducts(gameId: number) {
       patchVersion: tbPatch.version,
       patchActive: tbPatch.isActive,
       productName: tbProduct.productName,
+      sortOrder: tbProduct.sortOrder,
       serviceType: tbProduct.serviceType,
       unit: tbProduct.unit,
       price: tbProduct.price,
@@ -37,7 +44,7 @@ export async function listProducts(gameId: number) {
     .innerJoin(tbCategory, eq(tbCategory.categoryId, tbProduct.categoryId))
     .leftJoin(tbPatch, eq(tbPatch.patchId, tbProduct.patchId))
     .where(eq(tbCategory.gameId, gameId))
-    .orderBy(desc(tbProduct.isActive), asc(tbCategory.sortOrder), asc(tbProduct.productName));
+    .orderBy(desc(tbProduct.isActive), asc(tbCategory.sortOrder), asc(tbProduct.sortOrder), asc(tbProduct.productName));
 }
 
 export type ProductListRow = Awaited<ReturnType<typeof listProducts>>[number];
@@ -50,6 +57,15 @@ export async function getProduct(productId: number) {
     .where(eq(tbProduct.productId, productId))
     .limit(1);
   return row ? { ...row.product, gameId: row.gameId } : null;
+}
+
+/** Posisi terakhir di sebuah kategori (produk baru / pindah kategori tampil paling bawah). */
+async function nextSortOrder(tx: Tx, categoryId: number): Promise<number> {
+  const [row] = await tx
+    .select({ max: sql<number>`COALESCE(MAX(${tbProduct.sortOrder}), 0)`.mapWith(Number) })
+    .from(tbProduct)
+    .where(eq(tbProduct.categoryId, categoryId));
+  return (row?.max ?? 0) + 1;
 }
 
 /** Validasi relasi: kategori ada, patch (bila diisi) dari game yang sama. Mengembalikan gameId. */
@@ -77,7 +93,8 @@ export async function createProduct(input: ProductInput) {
   try {
     return await db.transaction(async (tx) => {
       await assertRelations(tx, data);
-      const [result] = await tx.insert(tbProduct).values(data);
+      const sortOrder = await nextSortOrder(tx, data.categoryId);
+      const [result] = await tx.insert(tbProduct).values({ ...data, sortOrder });
       return result.insertId;
     });
   } catch (err) {
@@ -90,7 +107,7 @@ export async function updateProduct(productId: number, input: ProductInput) {
   try {
     await db.transaction(async (tx) => {
       const [current] = await tx
-        .select({ serviceType: tbProduct.serviceType, gameId: tbCategory.gameId })
+        .select({ serviceType: tbProduct.serviceType, categoryId: tbProduct.categoryId, gameId: tbCategory.gameId })
         .from(tbProduct)
         .innerJoin(tbCategory, eq(tbCategory.categoryId, tbProduct.categoryId))
         .where(eq(tbProduct.productId, productId))
@@ -117,7 +134,11 @@ export async function updateProduct(productId: number, input: ProductInput) {
         if (usage) throw new ServiceError("Produk ini menjadi isi paket lain, jadi tidak bisa dijadikan paket.");
       }
 
-      await tx.update(tbProduct).set(data).where(eq(tbProduct.productId, productId));
+      const moved = current.categoryId !== data.categoryId;
+      await tx
+        .update(tbProduct)
+        .set(moved ? { ...data, sortOrder: await nextSortOrder(tx, data.categoryId) } : data)
+        .where(eq(tbProduct.productId, productId));
     });
   } catch (err) {
     throw toServiceError(err);
@@ -151,4 +172,30 @@ export async function listPatchOptions(gameId: number) {
     .from(tbPatch)
     .where(eq(tbPatch.gameId, gameId))
     .orderBy(desc(tbPatch.startDate));
+}
+
+/**
+ * Simpan urutan tampil produk di satu kategori. `productIds` harus berisi tepat semua
+ * produk yang berada langsung di kategori itu (aktif maupun nonaktif), dari atas ke bawah.
+ * updated_at tidak ikut berubah: urutan bukan perubahan isi produk.
+ */
+export async function reorderProducts(input: ReorderProductsInput) {
+  const { categoryId, productIds } = reorderProductsSchema.parse(input);
+  await db.transaction(async (tx) => {
+    const current = await tx
+      .select({ productId: tbProduct.productId })
+      .from(tbProduct)
+      .where(eq(tbProduct.categoryId, categoryId))
+      .for("update");
+    const currentIds = new Set(current.map((row) => row.productId));
+    if (current.length !== productIds.length || !productIds.every((productId) => currentIds.has(productId))) {
+      throw new ServiceError("Daftar produk di kategori ini berubah. Muat ulang halaman lalu coba lagi.");
+    }
+    for (const [index, productId] of productIds.entries()) {
+      await tx
+        .update(tbProduct)
+        .set({ sortOrder: index + 1, updatedAt: sql`${tbProduct.updatedAt}` })
+        .where(eq(tbProduct.productId, productId));
+    }
+  });
 }

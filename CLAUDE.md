@@ -25,6 +25,7 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 - `is_manual_price = 1` (joki build): `price` NULL, admin mengisi `unit_price` saat order.
 - `min_qty`: contoh daily minimal 7 hari.
 - **Rolling patch**: produk dengan `patch_id` dinonaktifkan saat patch berganti, lalu disalin menjadi produk baru untuk patch baru. Produk dengan `patch_id` NULL tidak tersentuh.
+- **Urutan tampil**: kategori memakai `tb_category.sort_order`, produk di dalam kategori memakai `tb_product.sort_order` (kecil lebih dulu, seri menurut nama). Diatur admin/owner di Master data (drag & drop native, tanpa dependensi). Produk baru atau yang pindah kategori ditaruh paling bawah; rolling patch menyalin urutan.
 - Belum ada diskon/promo.
 
 ### Order

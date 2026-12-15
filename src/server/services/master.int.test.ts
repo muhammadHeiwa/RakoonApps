@@ -10,7 +10,8 @@ import { createCategory, deleteCategory, listCategories, moveCategory, updateCat
 import { createGame, deleteGame } from "./game";
 import { listPackageItemCandidates, removePackageItem, upsertPackageItem } from "./package";
 import { activatePatch, createPatch, deletePatch, listPatches } from "./patch";
-import { createProduct, deleteProduct, updateProduct } from "./product";
+import { getCatalog } from "./pricelist";
+import { createProduct, deleteProduct, reorderProducts, updateProduct } from "./product";
 import { executeRolling, previewRolling } from "./rolling-patch";
 
 afterAll(async () => {
@@ -120,6 +121,44 @@ describe("produk & paket", () => {
   });
 });
 
+describe("urutan produk di pricelist", () => {
+  const sortOf = async (productId: number) =>
+    (await db.select().from(tbProduct).where(eq(tbProduct.productId, productId)))[0]!;
+  const dailyOrder = async () =>
+    (await getCatalog(1)).filter((p) => p.category === "Daily").map((p) => p.productId);
+
+  it("data lama diurutkan menurut nama; produk baru di akhir; urutan bisa diatur", async () => {
+    // kategori 12 = Daily: 12 "Daily", 13 "Daily + Weekly Quest"
+    expect((await sortOf(12)).sortOrder).toBe(1);
+    expect((await sortOf(13)).sortOrder).toBe(2);
+
+    const added = await createProduct(
+      product(12, { productName: "AAA Daily Baru", serviceType: "duration", price: "5000", minQty: "7" }),
+    );
+    expect((await sortOf(added)).sortOrder).toBe(3); // di akhir meski abjadnya paling awal
+    expect(await dailyOrder()).toEqual([12, 13, added]);
+
+    const before = await sortOf(12);
+    await reorderProducts({ categoryId: 12, productIds: [added, 13, 12] });
+    expect(await dailyOrder()).toEqual([added, 13, 12]);
+    expect((await sortOf(12)).updatedAt).toBe(before.updatedAt); // urutan tidak mengubah updated_at
+
+    await expect(reorderProducts({ categoryId: 12, productIds: [13, 12] })).rejects.toThrow("berubah");
+    await expect(reorderProducts({ categoryId: 12, productIds: [13, 13, 12] })).rejects.toThrow("dobel");
+
+    // pindah kategori -> paling bawah di kategori baru (13 = Build, berisi 1 produk)
+    await updateProduct(
+      added,
+      product(13, { productName: "AAA Daily Baru", serviceType: "duration", price: "5000", minQty: "7" }),
+    );
+    expect((await sortOf(added)).sortOrder).toBe(2);
+
+    await deleteProduct(added);
+    await reorderProducts({ categoryId: 12, productIds: [12, 13] });
+    expect(await dailyOrder()).toEqual([12, 13]);
+  });
+});
+
 describe("rolling patch HSR 4.8 -> 4.9", () => {
   it("menyalin produk aktif, menonaktifkan yang lama, dan memetakan isi paket", async () => {
     const preview = await previewRolling(2, "4.9");
@@ -152,6 +191,9 @@ describe("rolling patch HSR 4.8 -> 4.9", () => {
     expect(oldProducts.every((p) => p.isActive === 0)).toBe(true);
 
     const newProducts = await db.select().from(tbProduct).where(eq(tbProduct.patchId, result.newPatchId));
+    // salinan menempati urutan yang sama dengan produk lamanya
+    const oldMoc = oldProducts.find((p) => p.productId === 5)!;
+    expect(newProducts.find((p) => p.productName === "MOC 4.9 Starward")?.sortOrder).toBe(oldMoc.sortOrder);
     const newPackage = newProducts.find((p) => p.serviceType === "package")!;
     expect(newPackage).toMatchObject({ productName: "Paket Full Patch 4.9", price: "375000.00", isActive: 1 });
 

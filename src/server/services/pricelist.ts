@@ -19,7 +19,7 @@ export type PublicGame = Awaited<ReturnType<typeof listPublicGames>>[number];
 
 /**
  * Katalog produk aktif satu game: hanya kolom dari view_active_pricelist + isi paket.
- * Urut mengikuti pohon kategori (sort_order), lalu nama produk.
+ * Urut mengikuti pohon kategori (sort_order), lalu urutan produk (tb_product.sort_order), lalu nama.
  * Dipakai pricelist publik dan pemilih produk di input order admin.
  */
 export async function getCatalog(gameId: number): Promise<CatalogProduct[]> {
@@ -36,6 +36,7 @@ export async function getCatalog(gameId: number): Promise<CatalogProduct[]> {
         minQty: viewActivePricelist.minQty,
         patch: viewActivePricelist.patch,
         categoryId: tbProduct.categoryId,
+        sortOrder: tbProduct.sortOrder,
       })
       .from(viewActivePricelist)
       .innerJoin(tbProduct, eq(tbProduct.productId, viewActivePricelist.productId))
@@ -74,6 +75,7 @@ export async function getCatalog(gameId: number): Promise<CatalogProduct[]> {
     .sort(
       (a, b) =>
         (order.get(a.categoryId) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.categoryId) ?? Number.MAX_SAFE_INTEGER) ||
+        a.sortOrder - b.sortOrder ||
         a.productName.localeCompare(b.productName, "id"),
     )
     .map((row) => {
