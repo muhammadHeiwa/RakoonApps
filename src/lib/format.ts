@@ -75,3 +75,23 @@ export function formatRupiah(value: number | string | null | undefined): string 
   const frac = fracPart.replace(/0+$/, "");
   return `${sign}Rp${grouped}${frac ? `,${frac.padEnd(2, "0").slice(0, 2)}` : ""}`;
 }
+
+/** Label bulan dari `yyyy-MM`: `December 2026`. */
+export function formatMonthLabel(month: string): string {
+  return format(toDate(`${month}-01`), "MMMM yyyy", { in: inJakarta });
+}
+
+/** Label sumbu grafik (ringkas): tanggal `15 Dec`, bulan `Dec 26`. */
+export function formatAxisDay(date: string): string {
+  return format(toDate(date), "d MMM", { in: inJakarta });
+}
+export function formatAxisMonth(month: string): string {
+  return format(toDate(`${month}-01`), "MMM yy", { in: inJakarta });
+}
+
+const compactRupiah = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 });
+
+/** Rupiah ringkas untuk sumbu grafik: `Rp150 rb`, `Rp1,2 jt`. Nilai lengkap tetap di tooltip/tabel. */
+export function formatRupiahCompact(value: number): string {
+  return `Rp${compactRupiah.format(value)}`;
+}

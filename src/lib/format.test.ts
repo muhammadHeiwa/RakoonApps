@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   addDaysToDateString,
+  formatAxisDay,
+  formatAxisMonth,
   formatDateLabel,
   formatDateTimeData,
   formatDateTimeLabel,
+  formatMonthLabel,
   formatRupiah,
+  formatRupiahCompact,
 } from "./format";
 
 describe("format tanggal (Asia/Jakarta)", () => {
@@ -32,5 +36,15 @@ describe("formatRupiah", () => {
     expect(formatRupiah(0)).toBe("Rp0");
     expect(formatRupiah("1234567.50")).toBe("Rp1.234.567,50");
     expect(formatRupiah(null)).toBe("-");
+  });
+});
+
+describe("label grafik", () => {
+  it("format bulan dan sumbu", () => {
+    expect(formatMonthLabel("2026-12")).toBe("December 2026");
+    expect(formatAxisDay("2026-12-05")).toBe("5 Dec");
+    expect(formatAxisMonth("2027-01")).toBe("Jan 27");
+    expect(formatRupiahCompact(0)).toBe("Rp0");
+    expect(formatRupiahCompact(150000)).toMatch(/^Rp150\s?rb$/);
   });
 });

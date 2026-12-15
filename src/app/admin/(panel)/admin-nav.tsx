@@ -21,7 +21,7 @@ type NavGroup = { title?: string; items: NavItem[] };
 const NAV: NavGroup[] = [
   {
     items: [
-      { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboardIcon, ownerOnly: true, soon: true },
+      { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboardIcon, ownerOnly: true },
       { href: "/admin/orders", label: "Pesanan", icon: ClipboardListIcon },
       { href: "/admin/orders/new", label: "Input order", icon: PlusSquareIcon },
     ],
