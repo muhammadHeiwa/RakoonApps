@@ -1,9 +1,11 @@
 import "server-only";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { packageItemSchema, type PackageItemInput } from "@/lib/validation/master";
 import { db } from "@/server/db";
 import { tbCategory, tbPackageItem, tbPatch, tbProduct } from "@/server/db/schema";
+import type { CatalogProduct } from "@/lib/catalog";
 import { ServiceError, toServiceError } from "./errors";
+import { getCatalog } from "./pricelist";
 
 /** Isi sebuah paket beserta info produknya. */
 export async function getPackageItems(packageId: number) {
@@ -26,28 +28,23 @@ export async function getPackageItems(packageId: number) {
     .orderBy(asc(tbProduct.productName));
 }
 
-/** Produk yang boleh menjadi isi paket: game sama, bukan paket, bukan paket itu sendiri. */
-export async function listPackageItemCandidates(packageId: number, gameId: number) {
-  return db
-    .select({
-      productId: tbProduct.productId,
-      productName: tbProduct.productName,
-      unit: tbProduct.unit,
-      isActive: tbProduct.isActive,
-      patchVersion: tbPatch.version,
-    })
-    .from(tbProduct)
-    .innerJoin(tbCategory, eq(tbCategory.categoryId, tbProduct.categoryId))
-    .leftJoin(tbPatch, eq(tbPatch.patchId, tbProduct.patchId))
-    .where(
-      and(eq(tbCategory.gameId, gameId), ne(tbProduct.serviceType, "package"), ne(tbProduct.productId, packageId)),
-    )
-    .orderBy(asc(tbProduct.isActive), asc(tbProduct.productName));
+/**
+ * Produk yang boleh menjadi isi paket, dalam bentuk katalog (kartu): hanya produk aktif
+ * (view_active_pricelist) dari game yang sama, bukan paket, bukan paket itu sendiri.
+ */
+export async function listPackageItemCandidates(packageId: number, gameId: number): Promise<CatalogProduct[]> {
+  const catalog = await getCatalog(gameId);
+  return catalog.filter((product) => product.serviceType !== "package" && product.productId !== packageId);
 }
 
 async function getProductWithGame(productId: number) {
   const [row] = await db
-    .select({ productId: tbProduct.productId, serviceType: tbProduct.serviceType, gameId: tbCategory.gameId })
+    .select({
+      productId: tbProduct.productId,
+      serviceType: tbProduct.serviceType,
+      isActive: tbProduct.isActive,
+      gameId: tbCategory.gameId,
+    })
     .from(tbProduct)
     .innerJoin(tbCategory, eq(tbCategory.categoryId, tbProduct.categoryId))
     .where(eq(tbProduct.productId, productId))
@@ -67,6 +64,15 @@ export async function upsertPackageItem(packageId: number, input: PackageItemInp
   if (!item) throw new ServiceError("Produk isi tidak ditemukan.");
   if (item.serviceType === "package") throw new ServiceError("Paket tidak bisa berisi paket lain.");
   if (item.gameId !== pkg.gameId) throw new ServiceError("Isi paket harus dari game yang sama.");
+  if (item.isActive !== 1) {
+    // Produk nonaktif yang sudah ada di paket masih boleh diubah qty-nya, tetapi tidak bisa ditambahkan baru.
+    const [existing] = await db
+      .select({ qty: tbPackageItem.qty })
+      .from(tbPackageItem)
+      .where(and(eq(tbPackageItem.packageId, packageId), eq(tbPackageItem.itemProductId, data.itemProductId)))
+      .limit(1);
+    if (!existing) throw new ServiceError("Produk nonaktif tidak bisa ditambahkan ke paket.");
+  }
 
   try {
     await db

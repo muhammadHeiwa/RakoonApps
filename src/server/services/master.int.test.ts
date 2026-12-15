@@ -8,7 +8,7 @@ import { db } from "@/server/db";
 import { tbPackageItem, tbPatch, tbProduct, viewActivePricelist } from "@/server/db/schema";
 import { createCategory, deleteCategory, listCategories, moveCategory, updateCategory } from "./category";
 import { createGame, deleteGame } from "./game";
-import { removePackageItem, upsertPackageItem } from "./package";
+import { listPackageItemCandidates, removePackageItem, upsertPackageItem } from "./package";
 import { activatePatch, createPatch, deletePatch, listPatches } from "./patch";
 import { createProduct, deleteProduct, updateProduct } from "./product";
 import { executeRolling, previewRolling } from "./rolling-patch";
@@ -95,6 +95,14 @@ describe("produk & paket", () => {
 
     await expect(upsertPackageItem(pkg, { itemProductId: "15", qty: "1" })).rejects.toThrow("paket lain");
     await expect(upsertPackageItem(pkg, { itemProductId: String(pkg), qty: "1" })).rejects.toThrow("dirinya sendiri");
+
+    // produk nonaktif: tidak muncul di pilihan dan tidak bisa ditambahkan baru
+    const inactive = await createProduct(product(14, { productName: "Produk Nonaktif", isActive: false }));
+    const candidates = await listPackageItemCandidates(pkg, 1);
+    expect(candidates.some((c) => c.productId === 12)).toBe(true);
+    expect(candidates.some((c) => c.productId === inactive || c.productId === pkg || c.serviceType === "package")).toBe(false);
+    await expect(upsertPackageItem(pkg, { itemProductId: String(inactive), qty: "1" })).rejects.toThrow("nonaktif");
+    await deleteProduct(inactive);
     await expect(updateProduct(pkg, product(14, { productName: "Paket Tes", serviceType: "one_time" }))).rejects.toThrow(
       "Kosongkan isi paket",
     );

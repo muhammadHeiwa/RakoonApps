@@ -2,14 +2,15 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusIcon, Trash2Icon } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FormField } from "@/components/form-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ProductPicker } from "@/components/catalog/product-picker";
+import type { CatalogProduct } from "@/lib/catalog";
 import { formatRupiah } from "@/lib/format";
 import { handleActionResult } from "@/lib/form-result";
 import { packageItemSchema, type PackageItemInput } from "@/lib/validation/master";
@@ -26,19 +27,12 @@ export type PackageItemRow = {
   patchVersion: string | null;
 };
 
-export type CandidateRow = {
-  productId: number;
-  productName: string;
-  unit: "item" | "day";
-  isActive: number;
-  patchVersion: string | null;
-};
-
 type Props = {
   packageId: number;
   packagePrice: string | null;
   items: PackageItemRow[];
-  candidates: CandidateRow[];
+  /** Produk aktif yang bisa dijadikan isi (produk nonaktif disembunyikan). */
+  candidates: CatalogProduct[];
 };
 
 export function PackageItemsEditor({ packageId, packagePrice, items, candidates }: Props) {
@@ -47,6 +41,9 @@ export function PackageItemsEditor({ packageId, packagePrice, items, candidates 
     defaultValues: { itemProductId: "", qty: "1" } as PackageItemInput,
   });
   const { errors, isSubmitting } = form.formState;
+  const selectedId = useWatch({ control: form.control, name: "itemProductId" });
+  const qtyById = new Map(items.map((item) => [item.itemProductId, item.qty]));
+  const selected = candidates.find((c) => String(c.productId) === String(selectedId));
 
   const onSubmit = form.handleSubmit(async () => {
     const result = await upsertPackageItemAction(packageId, form.getValues());
@@ -138,18 +135,27 @@ export function PackageItemsEditor({ packageId, packagePrice, items, candidates 
         noValidate
       >
         <FormField label="Produk" htmlFor="itemProductId" error={errors.itemProductId?.message}>
-          <NativeSelect id="itemProductId" aria-invalid={!!errors.itemProductId} {...form.register("itemProductId")}>
-            <option value="">Pilih produk</option>
-            {candidates.map((c) => (
-              <option key={c.productId} value={c.productId}>
-                {c.productName}
-                {c.patchVersion ? ` [${c.patchVersion}]` : ""}
-                {c.isActive ? "" : " (nonaktif)"}
-              </option>
-            ))}
-          </NativeSelect>
+          <ProductPicker
+            id="itemProductId"
+            products={candidates}
+            value={String(selectedId ?? "")}
+            invalid={!!errors.itemProductId}
+            marker={(product) => {
+              const qty = qtyById.get(product.productId);
+              return qty ? (
+                <Badge variant="info">
+                  Di paket · {qty} {unitLabel(product.unit)}
+                </Badge>
+              ) : null;
+            }}
+            onChange={(product) => {
+              form.setValue("itemProductId", String(product.productId), { shouldValidate: true });
+              // Produk yang sudah ada di paket: tampilkan qty-nya agar langsung bisa diubah.
+              form.setValue("qty", String(qtyById.get(product.productId) ?? 1));
+            }}
+          />
         </FormField>
-        <FormField label="Qty" htmlFor="qty" error={errors.qty?.message}>
+        <FormField label={selected ? `Qty (${unitLabel(selected.unit)})` : "Qty"} htmlFor="qty" error={errors.qty?.message}>
           <Input id="qty" type="number" min={1} inputMode="numeric" aria-invalid={!!errors.qty} {...form.register("qty")} />
         </FormField>
         <Button type="submit" variant="outline-primary" disabled={isSubmitting}>
@@ -157,7 +163,7 @@ export function PackageItemsEditor({ packageId, packagePrice, items, candidates 
         </Button>
       </form>
       <p className="text-[13px] text-muted-foreground">
-        Memilih produk yang sudah ada di paket akan mengubah qty-nya. Untuk produk per hari, qty = jumlah hari.
+        Pilihan hanya menampilkan produk aktif. Memilih produk yang sudah ada di paket akan mengubah qty-nya. Untuk produk per hari, qty = jumlah hari.
       </p>
     </div>
   );

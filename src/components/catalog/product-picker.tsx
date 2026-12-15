@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronsUpDownIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { catalogPriceLabel, type CatalogProduct } from "@/lib/catalog";
@@ -18,12 +18,15 @@ export function ProductPicker({
   value,
   onChange,
   invalid = false,
+  marker,
 }: {
   id?: string;
   products: CatalogProduct[];
   value: string;
   onChange: (product: CatalogProduct) => void;
   invalid?: boolean;
+  /** Penanda tambahan di kartu (mis. "Sudah di paket"), tampil di samping penanda "Dipilih". */
+  marker?: (product: CatalogProduct) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const selected = products.find((p) => String(p.productId) === value);
@@ -60,6 +63,7 @@ export function ProductPicker({
           <PickerBody
             products={products}
             selectedId={selected?.productId ?? null}
+            marker={marker}
             onSelect={(product) => {
               onChange(product);
               setOpen(false);
@@ -75,10 +79,12 @@ function PickerBody({
   products,
   selectedId,
   onSelect,
+  marker,
 }: {
   products: CatalogProduct[];
   selectedId: number | null;
   onSelect: (product: CatalogProduct) => void;
+  marker?: (product: CatalogProduct) => ReactNode;
 }) {
   const filter = useCatalogFilter(products);
   return (
@@ -96,7 +102,17 @@ function PickerBody({
           onSelect={onSelect}
           selectedId={selectedId}
           minCardWidth={220}
-          marker={(product) => (product.productId === selectedId ? <Badge variant="success">Dipilih</Badge> : null)}
+          marker={(product) => {
+            const extra = marker?.(product);
+            const isSelected = product.productId === selectedId;
+            if (!extra && !isSelected) return null;
+            return (
+              <span className="flex flex-wrap justify-end gap-1">
+                {extra}
+                {isSelected ? <Badge variant="success">Dipilih</Badge> : null}
+              </span>
+            );
+          }}
         />
       </div>
     </>
