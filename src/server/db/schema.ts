@@ -151,11 +151,12 @@ export const tbCustomer = mysqlTable(
     customerId: int("customer_id", { unsigned: true }).autoincrement().primaryKey(),
     customerName: varchar("customer_name", { length: 100 }).notNull(),
     whatsappNumber: varchar("whatsapp_number", { length: 20 }).notNull(),
+    /** Default akun Discord (terakhir dipakai). Akun per order ada di tb_order. */
     discordId: varchar("discord_id", { length: 30 }),
     discordUsername: varchar("discord_username", { length: 50 }),
     createdAt: datetime("created_at", { mode: "string" }).notNull().default(sql`CURRENT_TIMESTAMP`),
   },
-  (table) => [unique("whatsapp_number").on(table.whatsappNumber), unique("discord_id").on(table.discordId)],
+  (table) => [unique("whatsapp_number").on(table.whatsappNumber), index("idx_customer_discord").on(table.discordId)],
 );
 
 // ---------------------------------------------------------------- 3. transactions
@@ -167,6 +168,9 @@ export const tbOrder = mysqlTable(
     customerId: int("customer_id", { unsigned: true })
       .notNull()
       .references(() => tbCustomer.customerId, { onDelete: "restrict", onUpdate: "cascade" }),
+    /** Akun Discord untuk order ini; dipakai semua tiket akun game-nya. */
+    discordUserId: varchar("discord_user_id", { length: 30 }),
+    discordUsername: varchar("discord_username", { length: 50 }),
     adminId: int("admin_id", { unsigned: true })
       .notNull()
       .references(() => tbAdmin.adminId, { onDelete: "restrict", onUpdate: "cascade" }),

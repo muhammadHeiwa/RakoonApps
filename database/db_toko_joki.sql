@@ -99,9 +99,10 @@ CREATE TABLE tb_customer (
     customer_id      INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     customer_name    VARCHAR(100) NOT NULL,
     whatsapp_number  VARCHAR(20)  NOT NULL UNIQUE,
-    discord_id       VARCHAR(30)  NULL UNIQUE,
+    discord_id       VARCHAR(30)  NULL,                 -- default: Discord account used most recently
     discord_username VARCHAR(50)  NULL,
-    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_customer_discord (discord_id)
 ) ENGINE=InnoDB;
 
 -- =====================================================================
@@ -112,6 +113,8 @@ CREATE TABLE tb_order (
     order_id                 INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     order_code               VARCHAR(20)   NOT NULL UNIQUE, -- KRD{yyyymmdd}{daily count 3 digits}{5 random chars}, e.g. KRD20261213001ANB9P
     customer_id              INT UNSIGNED  NOT NULL,
+    discord_user_id          VARCHAR(30)   NULL,            -- Discord account for this order (all its tickets)
+    discord_username         VARCHAR(50)   NULL,
     admin_id                 INT UNSIGNED  NOT NULL,        -- admin who entered the order
     game_id                  INT UNSIGNED  NOT NULL,
     order_date               DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -393,10 +396,10 @@ INSERT INTO tb_customer (customer_name, whatsapp_number, discord_id, discord_use
 ('Sinta', '081298765432', '100000000000000002', 'sinta.hsr');
 
 -- Budi's order: 2 accounts in a single order
-INSERT INTO tb_order (order_code, customer_id, admin_id, game_id, order_date, total_price, estimated_completion, order_status) VALUES
-('KRD20261205001ANB9P', 1, 2, 1, '2026-12-05 10:00:00', 160000, '2027-01-03 22:00:00', 'pending_payment'),
-('KRD20261210001QX7TM', 2, 2, 1, '2026-12-10 19:30:00', 120000, '2026-12-11 22:00:00', 'pending_payment'),
-('KRD20261210002H4ZKD', 2, 2, 1, '2026-12-10 20:05:00', 350000, '2027-01-14 22:00:00', 'pending_payment');
+INSERT INTO tb_order (order_code, customer_id, discord_user_id, discord_username, admin_id, game_id, order_date, total_price, estimated_completion, order_status) VALUES
+('KRD20261205001ANB9P', 1, '100000000000000001', 'budi_trailblazer', 2, 1, '2026-12-05 10:00:00', 160000, '2027-01-03 22:00:00', 'pending_payment'),
+('KRD20261210001QX7TM', 2, '100000000000000002', 'sinta.hsr', 2, 1, '2026-12-10 19:30:00', 120000, '2026-12-11 22:00:00', 'pending_payment'),
+('KRD20261210002H4ZKD', 2, '100000000000000003', 'sinta.alt', 2, 1, '2026-12-10 20:05:00', 350000, '2027-01-14 22:00:00', 'pending_payment');
 
 INSERT INTO tb_order_account (order_id, account_label, game_uid, game_server, discord_ticket_id) VALUES
 (1, 'Akun 1',     '800123456', 'Asia', '200000000000000001'),
