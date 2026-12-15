@@ -6,7 +6,6 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateLabel, todayJakarta } from "@/lib/format";
 import { isLoggableDate, itemPeriod, PROGRESS_STATUS_META } from "@/lib/progress";
 import { cn } from "@/lib/utils";
@@ -49,75 +48,62 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
         ))}
       </div>
 
-      <Card>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Item</TableHead>
-              <TableHead>Order</TableHead>
-              <TableHead>Periode</TableHead>
-              <TableHead>Progres</TableHead>
-              <TableHead>Hari ini</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>
-                <span className="sr-only">Aksi</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
-                  {scope === "active" ? "Tidak ada item daily yang sedang berjalan." : "Belum ada item daily."}
-                </TableCell>
-              </TableRow>
-            ) : null}
-            {rows.map((row) => (
-              <TableRow key={row.orderDetailId}>
-                <TableCell>
-                  <p className="font-medium">{row.productName}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {row.customerName} · {row.accountLabel}
-                  </p>
-                </TableCell>
-                <TableCell>
-                  <Link href={`/admin/orders/${row.orderId}`} className="font-medium text-primary hover:underline">
-                    {row.orderCode}
-                  </Link>
-                  <div className="mt-1">
-                    <OrderStatusBadge status={row.orderStatus} />
-                  </div>
-                </TableCell>
-                <TableCell className="text-xs whitespace-nowrap">
-                  <PeriodLabel row={row} />
-                </TableCell>
-                <TableCell className="min-w-36">
-                  <ProgressBar done={row.daysDone} missed={row.daysMissed} total={row.qty} />
-                </TableCell>
-                <TableCell>
-                  <TodayCell row={row} today={today} />
-                </TableCell>
-                <TableCell>
-                  <DetailStatusBadge status={row.detailStatus} />
-                </TableCell>
-                <TableCell>
-                  <div className="flex justify-end">
-                    <Button asChild variant="outline" size="sm">
-                      <Link href={`/admin/progress/${row.orderDetailId}`}>
-                        <CalendarDaysIcon /> Kalender
-                      </Link>
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+      {rows.length === 0 ? (
+        <Card className="p-10 text-center text-muted-foreground">
+          {scope === "active" ? "Tidak ada item daily yang sedang berjalan." : "Belum ada item daily."}
+        </Card>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
+          {rows.map((row) => (
+            <ProgressCard key={row.orderDetailId} row={row} today={today} />
+          ))}
+        </div>
+      )}
       {rows.length >= PROGRESS_LIST_LIMIT ? (
         <p className="mt-2 text-xs text-muted-foreground">Menampilkan {PROGRESS_LIST_LIMIT} item terbaru.</p>
       ) : null}
     </>
+  );
+}
+
+function ProgressCard({ row, today }: { row: ProgressListItem; today: string }) {
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-medium">{row.productName}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {row.customerName} · {row.accountLabel}
+          </p>
+        </div>
+        <DetailStatusBadge status={row.detailStatus} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Link href={`/admin/orders/${row.orderId}`} className="font-mono text-[13px] font-medium text-primary hover:underline">
+          {row.orderCode}
+        </Link>
+        <OrderStatusBadge status={row.orderStatus} />
+      </div>
+
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <CalendarDaysIcon className="size-3.5 shrink-0" />
+        <PeriodLabel row={row} />
+      </p>
+
+      <ProgressBar done={row.daysDone} missed={row.daysMissed} total={row.qty} />
+
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          Hari ini <TodayCell row={row} today={today} />
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/admin/progress/${row.orderDetailId}`}>
+            <CalendarDaysIcon /> Kalender
+          </Link>
+        </Button>
+      </div>
+    </Card>
   );
 }
 

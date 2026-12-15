@@ -1,4 +1,4 @@
-import { CalendarDaysIcon, PlusIcon, SearchIcon } from "lucide-react";
+import { CalendarDaysIcon, ClockIcon, Gamepad2Icon, PlusIcon, SearchIcon, UserIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OrderStatusBadge } from "@/components/order-status-badge";
@@ -6,7 +6,6 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ORDER_STATUSES } from "@/lib/constants";
 import { formatDateTimeLabel, formatRupiah } from "@/lib/format";
 import { ORDER_STATUS_META, type OrderStatus } from "@/lib/status";
@@ -83,54 +82,15 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
         </form>
       </div>
 
-      <Card>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Kode order</TableHead>
-              <TableHead>Tanggal</TableHead>
-              <TableHead>Pelanggan</TableHead>
-              <TableHead>Game</TableHead>
-              <TableHead className="text-right">Akun</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Estimasi selesai</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
-                  Tidak ada pesanan.
-                </TableCell>
-              </TableRow>
-            ) : null}
-            {rows.map((order) => (
-              <TableRow key={order.orderId}>
-                <TableCell>
-                  <Link href={`/admin/orders/${order.orderId}`} className="font-mono font-medium text-primary hover:underline">
-                    {order.orderCode}
-                  </Link>
-                </TableCell>
-                <TableCell className="whitespace-nowrap">{formatDateTimeLabel(order.orderDate)}</TableCell>
-                <TableCell>
-                  <p>{order.customerName}</p>
-                  <p className="text-xs text-muted-foreground">{order.whatsappNumber}</p>
-                </TableCell>
-                <TableCell>{order.gameCode}</TableCell>
-                <TableCell className="text-right tabular-nums">{order.accountCount}</TableCell>
-                <TableCell className="text-right whitespace-nowrap tabular-nums">{formatRupiah(order.totalPrice)}</TableCell>
-                <TableCell>
-                  <OrderStatusBadge status={order.orderStatus} />
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">
-                  {order.estimatedCompletion ? formatDateTimeLabel(order.estimatedCompletion) : "-"}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+      {rows.length === 0 ? (
+        <Card className="p-10 text-center text-muted-foreground">Tidak ada pesanan.</Card>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
+          {rows.map((order) => (
+            <OrderCard key={order.orderId} order={order} />
+          ))}
+        </div>
+      )}
 
       {pageCount > 1 ? (
         <div className="mt-4 flex items-center justify-end gap-2 text-sm">
@@ -154,5 +114,46 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
         </div>
       ) : null}
     </>
+  );
+}
+
+type OrderRow = Awaited<ReturnType<typeof listOrders>>["rows"][number];
+
+/** Kartu pesanan; seluruh kartu adalah link ke detail order. */
+function OrderCard({ order }: { order: OrderRow }) {
+  return (
+    <Link
+      href={`/admin/orders/${order.orderId}`}
+      className="group flex flex-col gap-3 rounded-card border border-border bg-card p-4 transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-mono text-sm font-semibold group-hover:text-primary">{order.orderCode}</p>
+          <p className="text-xs text-muted-foreground">{formatDateTimeLabel(order.orderDate)}</p>
+        </div>
+        <OrderStatusBadge status={order.orderStatus} />
+      </div>
+
+      <div className="flex flex-col gap-1.5 text-sm">
+        <p className="flex items-center gap-2">
+          <UserIcon className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate font-medium">{order.customerName}</span>
+          <span className="truncate text-xs text-muted-foreground">{order.whatsappNumber}</span>
+        </p>
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <Gamepad2Icon className="size-4 shrink-0" />
+          {order.gameCode} · {order.accountCount} akun
+        </p>
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <ClockIcon className="size-4 shrink-0" />
+          {order.estimatedCompletion ? `Estimasi ${formatDateTimeLabel(order.estimatedCompletion)}` : "Belum ada estimasi"}
+        </p>
+      </div>
+
+      <div className="mt-auto flex items-baseline justify-between border-t border-border pt-3">
+        <span className="text-xs text-muted-foreground">Total</span>
+        <span className="font-heading text-lg font-extrabold tabular-nums">{formatRupiah(order.totalPrice)}</span>
+      </div>
+    </Link>
   );
 }
