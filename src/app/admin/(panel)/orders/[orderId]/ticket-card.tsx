@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
 import { formatDateTimeLabel } from "@/lib/format";
-import { TICKET_MESSAGE_MAX } from "@/lib/validation/ticket";
+import { OPEN_TICKET_NOTE_MAX, TICKET_MESSAGE_MAX } from "@/lib/validation/ticket";
 import { broadcastAction, closeTicketAction, openTicketAction } from "../ticket-actions";
 
 export type TicketAccount = {
@@ -136,17 +136,24 @@ function MentionCheckbox({ id, checked, onChange }: { id: string; checked: boole
   );
 }
 
-function MessageField({ id, value, onChange, label, optional }: { id: string; value: string; onChange: (v: string) => void; label: string; optional?: boolean }) {
+function MessageField({
+  id,
+  value,
+  onChange,
+  label,
+  placeholder,
+  max = TICKET_MESSAGE_MAX,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  placeholder?: string;
+  max?: number;
+}) {
   return (
-    <FormField label={label} htmlFor={id} hint={`${value.length}/${TICKET_MESSAGE_MAX}. Jangan menulis password atau data login.`}>
-      <Textarea
-        id={id}
-        value={value}
-        maxLength={TICKET_MESSAGE_MAX}
-        rows={5}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={optional ? "Kosongkan bila tidak perlu pesan pembuka." : undefined}
-      />
+    <FormField label={label} htmlFor={id} hint={`${value.length}/${max}. Jangan menulis password atau data login.`}>
+      <Textarea id={id} value={value} maxLength={max} rows={5} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
     </FormField>
   );
 }
@@ -154,12 +161,11 @@ function MessageField({ id, value, onChange, label, optional }: { id: string; va
 function OpenTicketDialog({ account }: { account: TicketAccount }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
-  const [mention, setMention] = useState(true);
   const [pending, startTransition] = useTransition();
 
   const submit = () =>
     startTransition(async () => {
-      if (toastResult(await openTicketAction(account.orderAccountId, { message, mention }))) setOpen(false);
+      if (toastResult(await openTicketAction(account.orderAccountId, { message }))) setOpen(false);
     });
 
   return (
@@ -167,10 +173,7 @@ function OpenTicketDialog({ account }: { account: TicketAccount }) {
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) {
-          setMessage("");
-          setMention(true);
-        }
+        if (next) setMessage("");
       }}
     >
       <DialogTrigger asChild>
@@ -186,8 +189,18 @@ function OpenTicketDialog({ account }: { account: TicketAccount }) {
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
-          <MessageField id={`open-${account.orderAccountId}`} label="Pesan pembuka (opsional)" value={message} onChange={setMessage} optional />
-          <MentionCheckbox id={`open-mention-${account.orderAccountId}`} checked={mention} onChange={setMention} />
+          <p className="rounded-control bg-muted px-3 py-2 text-[13px] text-muted-foreground">
+            Bot langsung mengirim pesan sambutan yang men-tag pelanggan, berisi kode order dan langkah cek status
+            pesanan di website.
+          </p>
+          <MessageField
+            id={`open-${account.orderAccountId}`}
+            label="Pesan tambahan (opsional)"
+            value={message}
+            onChange={setMessage}
+            max={OPEN_TICKET_NOTE_MAX}
+            placeholder="Mis. Silakan kirim data login akun di channel ini."
+          />
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>

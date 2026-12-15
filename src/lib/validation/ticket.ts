@@ -3,6 +3,9 @@ import { z } from "zod";
 /** Batas 2000 karakter Discord, dikurangi ruang untuk mention pelanggan. */
 export const TICKET_MESSAGE_MAX = 1900;
 
+/** Pesan tambahan di sambutan tiket masuk ke field embed (batas Discord 1024). */
+export const OPEN_TICKET_NOTE_MAX = 1000;
+
 const messageText = z
   .string()
   .trim()
@@ -14,10 +17,9 @@ export const ticketMessageSchema = z.object({
   mention: z.boolean().default(true),
 });
 
-/** Buat tiket: pesan pembuka opsional. */
+/** Buat tiket: pesan sambutan otomatis (selalu tag pelanggan) + pesan tambahan admin opsional. */
 export const openTicketSchema = z.object({
-  message: messageText.default(""),
-  mention: z.boolean().default(true),
+  message: messageText.max(OPEN_TICKET_NOTE_MAX, `Pesan tambahan maksimal ${OPEN_TICKET_NOTE_MAX} karakter.`).default(""),
 });
 
 export const broadcastSchema = ticketMessageSchema.extend({

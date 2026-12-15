@@ -13,11 +13,9 @@ import {
 import { callDiscord, DISCORD_UNKNOWN_CHANNEL, DiscordServiceError } from "./client";
 
 /**
- * Operasi tiket Discord. Aplikasi hanya MEMBUAT channel, MENGIRIM pesan tulisan admin, dan
+ * Operasi tiket Discord. Aplikasi hanya MEMBUAT channel, MENGIRIM pesan (sambutan + tulisan admin), dan
  * MENGHAPUS channel. Tidak ada pembacaan isi pesan channel (kredensial pelanggan ada di sana).
  */
-
-export const DISCORD_MESSAGE_MAX = 2000;
 
 const TICKET_ACCESS = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages | PermissionFlagsBits.ReadMessageHistory;
 const BOT_ACCESS = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages | PermissionFlagsBits.ManageChannels;
@@ -64,15 +62,10 @@ export async function createTicketChannel(input: { name: string; topic: string; 
 }
 
 /**
- * Kirim pesan tulisan admin ke channel tiket. Mention dibatasi: hanya pelanggan yang di-mention
- * bila diminta; @everyone/@here/role di isi pesan tidak memicu notifikasi.
+ * Kirim pesan ke channel tiket. Body disusun di ./messages (embed + allowed_mentions yang
+ * hanya mengizinkan mention pelanggan; @everyone/@here/role di isi pesan tidak memicu notifikasi).
  */
-export async function sendTicketMessage(channelId: string, content: string, mentionUserId?: string | null) {
-  const text = mentionUserId ? `<@${mentionUserId}> ${content}` : content;
-  const body: RESTPostAPIChannelMessageJSONBody = {
-    content: text.slice(0, DISCORD_MESSAGE_MAX),
-    allowed_mentions: { parse: [], users: mentionUserId ? [mentionUserId] : [] },
-  };
+export async function sendTicketMessage(channelId: string, body: RESTPostAPIChannelMessageJSONBody) {
   return callDiscord(async (rest) => {
     const message = (await rest.post(Routes.channelMessages(channelId), { body })) as APIMessage;
     return message.id;

@@ -17,5 +17,5 @@ Semua aksi dipicu admin dari panel:
 
 Aturan:
 - Channel tiket adalah tempat pelanggan memberikan kredensial login. **Aplikasi tidak pernah membaca, menyimpan, atau me-log isi pesan di channel tiket.**
-- Isi pesan sepenuhnya ditentukan admin.
+- Isi pesan update/broadcast sepenuhnya ditentukan admin. Pengecualian (keputusan pemilik): saat tiket dibuat, bot otomatis mengirim pesan sambutan yang men-tag pelanggan, berisi kode order dan langkah cek status pesanan di `${DOMAIN_URL}/cek-pesanan`. Pesan dikirim sebagai embed.
 - Tangani rate limit dan error Discord dengan pesan yang jelas di UI, tanpa menampilkan token.

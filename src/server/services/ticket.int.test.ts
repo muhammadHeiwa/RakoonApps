@@ -67,8 +67,9 @@ const accountRow = async (id: number) =>
   (await db.select().from(tbOrderAccount).where(eq(tbOrderAccount.orderAccountId, id)))[0]!;
 
 describe("tiket Discord", () => {
-  it("membuat channel privat dan menyimpan channel id; pesan pembuka me-mention pelanggan", async () => {
-    const result = await openTicket(accountA, { message: "Halo, silakan kirim data login di sini.", mention: true });
+  it("membuat channel privat, menyimpan channel id, lalu langsung kirim sambutan yang men-tag pelanggan", async () => {
+    process.env.DOMAIN_URL = "https://rakoon.example.id";
+    const result = await openTicket(accountA, { message: "Silakan kirim data login di sini." });
     expect(result).toEqual({ orderId });
     expect(discord.createTicketChannel).toHaveBeenCalledWith({
       name: expect.stringMatching(/^krd\d{11}[a-z0-9]{5}-akun-utama$/),
@@ -76,15 +77,24 @@ describe("tiket Discord", () => {
       customerDiscordId: CUSTOMER_DISCORD,
     });
     const channelId = (await discord.createTicketChannel.mock.results[0]!.value) as string;
-    expect(discord.sendTicketMessage).toHaveBeenCalledWith(channelId, "Halo, silakan kirim data login di sini.", CUSTOMER_DISCORD);
+    const [sentTo, body] = discord.sendTicketMessage.mock.calls[0]!;
+    expect(sentTo).toBe(channelId);
+    expect(body.content).toBe(`<@${CUSTOMER_DISCORD}>`);
+    const embed = body.embeds[0];
+    expect(embed.title).toMatch(/^Tiket pesanan KRD\d{11}[A-Z0-9]{5}$/);
+    expect(embed.fields.find((f: { name: string }) => f.name === "Game").value).toBe("Honkai: Star Rail");
+    expect(embed.fields.find((f: { name: string }) => f.name === "Cara cek status pesanan").value).toContain(
+      "https://rakoon.example.id/cek-pesanan",
+    );
+    expect(embed.fields.find((f: { name: string }) => f.name === "Pesan dari admin").value).toBe("Silakan kirim data login di sini.");
     expect(await accountRow(accountA)).toMatchObject({ discordTicketId: channelId, ticketClosedAt: null });
 
     await expect(openTicket(accountA, {})).rejects.toThrow("sudah punya tiket");
   });
 
-  it("pesan pembuka gagal -> tiket tetap tersimpan dengan peringatan", async () => {
+  it("pesan sambutan gagal -> tiket tetap tersimpan dengan peringatan", async () => {
     discord.sendTicketMessage.mockRejectedValueOnce(new ServiceError("Terkena rate limit Discord."));
-    const result = await openTicket(accountB, { message: "Halo", mention: false });
+    const result = await openTicket(accountB, {});
     expect(result.warning).toContain("rate limit");
     expect((await accountRow(accountB)).discordTicketId).not.toBeNull();
   });
@@ -106,14 +116,15 @@ describe("tiket Discord", () => {
     });
     expect(result.sent).toHaveLength(1);
     expect(result.failed).toEqual([{ accountLabel: expect.any(String), error: "Bot kekurangan izin." }]);
-    expect(discord.sendTicketMessage).toHaveBeenCalledWith(expect.any(String), "Progres hari ini selesai.", null);
+    const [, firstBody] = discord.sendTicketMessage.mock.calls[0]!;
+    expect(firstBody.embeds[0].description).toBe("Progres hari ini selesai.");
+    expect(firstBody.content).toBeUndefined();
 
     await sendToItemTicket(detailA, { message: "Daily 15 December 2026: selesai", mention: true });
-    expect(discord.sendTicketMessage).toHaveBeenLastCalledWith(
-      (await accountRow(accountA)).discordTicketId,
-      "Daily 15 December 2026: selesai",
-      CUSTOMER_DISCORD,
-    );
+    const [lastTo, lastBody] = discord.sendTicketMessage.mock.lastCall!;
+    expect(lastTo).toBe((await accountRow(accountA)).discordTicketId);
+    expect(lastBody.embeds[0].description).toBe("Daily 15 December 2026: selesai");
+    expect(lastBody.content).toBe(`<@${CUSTOMER_DISCORD}>`);
     await expect(broadcastToTickets(orderId, { message: " ", orderAccountIds: [accountA] })).rejects.toThrow("wajib diisi");
   });
 
