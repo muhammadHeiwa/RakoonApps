@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, isNull, like, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, like, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { formatDateTimeData } from "@/lib/format";
 import { canTransition, isFinalStatus, type DetailStatus, type OrderStatus } from "@/lib/status";
@@ -161,12 +161,18 @@ export async function createOrder(adminId: number, input: CreateOrderInput) {
         if (!game) throw new ServiceError("Game tidak ditemukan.");
         if (game.isActive !== 1) throw new ServiceError("Game nonaktif.");
 
-        const customerId = await getOrCreateCustomer(tx, input.customer);
+        const customerId = await getOrCreateCustomer(tx, input.customer, {
+          discordUserId: data.discordUserId,
+          discordUsername: data.discordUsername,
+          setAsDefault: data.setDiscordAsDefault,
+        });
         const now = new Date();
         const orderCode = await generateOrderCode(tx, now);
         const [orderResult] = await tx.insert(tbOrder).values({
           orderCode,
           customerId,
+          discordUserId: data.discordUserId,
+          discordUsername: data.discordUsername,
           adminId,
           gameId: data.gameId,
           orderDate: formatDateTimeData(now),
@@ -195,7 +201,7 @@ export async function createOrder(adminId: number, input: CreateOrderInput) {
       });
     } catch (err) {
       if (attempt < 3 && isOrderCodeConflict(err)) continue; // ulangi bila kode bentrok
-      throw toServiceError(err, { duplicate: "Discord ID sudah dipakai pelanggan lain." });
+      throw toServiceError(err);
     }
   }
 }
@@ -271,8 +277,8 @@ export async function getOrderDetail(orderId: number) {
       customerId: tbCustomer.customerId,
       customerName: tbCustomer.customerName,
       whatsappNumber: tbCustomer.whatsappNumber,
-      discordId: tbCustomer.discordId,
-      discordUsername: tbCustomer.discordUsername,
+      discordUserId: tbOrder.discordUserId,
+      discordUsername: tbOrder.discordUsername,
     })
     .from(tbOrder)
     .innerJoin(tbCustomer, eq(tbCustomer.customerId, tbOrder.customerId))
@@ -337,13 +343,34 @@ export type OrderDetail = NonNullable<Awaited<ReturnType<typeof getOrderDetail>>
 
 // ------------------------------------------------------------------ ubah order
 
+/**
+ * Ubah estimasi, catatan, dan akun Discord order. Discord User ID tidak bisa diganti
+ * selama masih ada tiket terbuka, karena izin channel tiket milik akun Discord lama.
+ */
 export async function updateOrderInfo(orderId: number, input: OrderInfoInput) {
   const data = orderInfoSchema.parse(input);
   await db.transaction(async (tx) => {
     const order = await lockOrder(tx, orderId);
     assertNotFinal(order.orderStatus);
+    if (order.discordUserId !== data.discordUserId && (await countOpenTickets(tx, orderId)) > 0) {
+      throw new ServiceError("Discord User ID tidak bisa diganti selama masih ada tiket terbuka. Tutup tiketnya dulu.");
+    }
     await tx.update(tbOrder).set(data).where(eq(tbOrder.orderId, orderId));
   });
+}
+
+async function countOpenTickets(tx: Tx, orderId: number) {
+  const [row] = await tx
+    .select({ total: count() })
+    .from(tbOrderAccount)
+    .where(
+      and(
+        eq(tbOrderAccount.orderId, orderId),
+        isNotNull(tbOrderAccount.discordTicketId),
+        isNull(tbOrderAccount.ticketClosedAt),
+      ),
+    );
+  return row?.total ?? 0;
 }
 
 /** Perubahan status manual (alur di lib/status.ts). Lunas hanya lewat upload bukti (trigger DB). */

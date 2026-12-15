@@ -46,14 +46,15 @@ export function TicketCard({
   orderId,
   accounts,
   guildId,
-  hasCustomerDiscord,
+  hasOrderDiscord,
   canOpen,
 }: {
   orderId: number;
   accounts: TicketAccount[];
   /** Null bila integrasi Discord belum dikonfigurasi. */
   guildId: string | null;
-  hasCustomerDiscord: boolean;
+  /** Order sudah punya Discord User ID (tb_order.discord_user_id). */
+  hasOrderDiscord: boolean;
   canOpen: boolean;
 }) {
   const openAccounts = accounts.filter(isOpen);
@@ -69,9 +70,9 @@ export function TicketCard({
           <p className="text-muted-foreground">Integrasi Discord belum dikonfigurasi (cek variabel DISCORD_* di .env).</p>
         ) : (
           <>
-            {!hasCustomerDiscord ? (
+            {canOpen && !hasOrderDiscord ? (
               <p className="rounded-control bg-status-warning-bg px-3 py-2 text-status-warning-fg">
-                Discord ID pelanggan belum diisi, jadi tiket belum bisa dibuat.
+                Discord User ID order ini belum diisi, jadi tiket belum bisa dibuat. Isi lewat tombol Ubah di kartu Estimasi & catatan.
               </p>
             ) : null}
             <ul className="flex flex-col divide-y divide-border">
@@ -111,8 +112,12 @@ export function TicketCard({
                           }
                         />
                       </>
-                    ) : canOpen && hasCustomerDiscord ? (
+                    ) : canOpen && hasOrderDiscord ? (
                       <OpenTicketDialog account={account} />
+                    ) : canOpen ? (
+                      <Button variant="outline-primary" size="sm" disabled title="Isi Discord User ID order dulu">
+                        <MessageSquarePlusIcon /> Buat tiket
+                      </Button>
                     ) : null}
                   </div>
                 </li>

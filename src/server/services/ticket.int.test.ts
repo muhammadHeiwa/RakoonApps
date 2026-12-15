@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { CreateOrderInput } from "@/lib/validation/order";
 import { db } from "@/server/db";
 import { tbOrderAccount } from "@/server/db/schema";
-import { createOrder, getOrderDetail } from "./order";
+import { createOrder, getOrderDetail, updateOrderInfo } from "./order";
 import { ServiceError } from "./errors";
 
 const discord = vi.hoisted(() => ({
@@ -28,9 +28,12 @@ let accountA: number;
 let accountB: number;
 let detailA: number;
 
-const order = (discordId: string, wa: string): CreateOrderInput => ({
+const order = (discordUserId: string, wa: string, setDiscordAsDefault = true): CreateOrderInput => ({
   gameId: "1",
-  customer: { whatsappNumber: wa, customerName: "Pelanggan Tiket", discordId, discordUsername: "tiket.test" },
+  customer: { whatsappNumber: wa, customerName: "Pelanggan Tiket" },
+  discordUserId,
+  discordUsername: "tiket.test",
+  setDiscordAsDefault,
   estimatedCompletion: "",
   notes: "",
   accounts: [
@@ -144,10 +147,31 @@ describe("tiket Discord", () => {
     expect((await accountRow(accountA)).ticketClosedAt).toBeNull();
   });
 
-  it("pelanggan tanpa Discord ID tidak bisa dibuatkan tiket", async () => {
+  it("order tanpa Discord User ID tidak bisa dibuatkan tiket", async () => {
     const other = await createOrder(2, order("", "0899 1212 3434"));
     const accountId = (await getOrderDetail(other.orderId))!.accounts[0]!.orderAccountId;
-    await expect(openTicket(accountId, {})).rejects.toThrow("Discord ID pelanggan belum diisi");
+    await expect(openTicket(accountId, {})).rejects.toThrow("Discord User ID order ini belum diisi");
     expect(discord.createTicketChannel).not.toHaveBeenCalled();
+  });
+
+  it("tiket memakai akun Discord order, bukan default pelanggan; User ID terkunci selama tiket terbuka", async () => {
+    const wa = "0899 4545 6767";
+    const ORDER_DISCORD = "300000000000000009";
+    await createOrder(2, order(CUSTOMER_DISCORD, wa)); // default pelanggan = CUSTOMER_DISCORD
+    const other = await createOrder(2, order(ORDER_DISCORD, wa, false)); // order ini pakai akun lain
+    const accountId = (await getOrderDetail(other.orderId))!.accounts[0]!.orderAccountId;
+
+    await openTicket(accountId, {});
+    expect(discord.createTicketChannel).toHaveBeenCalledWith(expect.objectContaining({ customerDiscordId: ORDER_DISCORD }));
+    expect(discord.sendTicketMessage.mock.calls[0]![1].content).toBe(`<@${ORDER_DISCORD}>`);
+
+    const info = { discordUsername: "lain", estimatedCompletion: "", notes: "" };
+    await expect(updateOrderInfo(other.orderId, { ...info, discordUserId: CUSTOMER_DISCORD })).rejects.toThrow(
+      "tiket terbuka",
+    );
+    await updateOrderInfo(other.orderId, { ...info, discordUserId: ORDER_DISCORD }); // ganti username saja boleh
+    await closeTicket(accountId);
+    await updateOrderInfo(other.orderId, { ...info, discordUserId: CUSTOMER_DISCORD });
+    expect((await getOrderDetail(other.orderId))!.discordUserId).toBe(CUSTOMER_DISCORD);
   });
 });

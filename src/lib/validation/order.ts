@@ -45,17 +45,28 @@ export const whatsappSchema = z
   .refine(isValidWhatsapp, "Nomor WA tidak valid, mis. 081234567890.");
 
 // ------------------------------------------------------------------ pelanggan
+/** Identitas pelanggan = nomor WA. Akun Discord disimpan per order (lihat discordAccountFields). */
 export const customerSchema = z.object({
   whatsappNumber: whatsappSchema,
   customerName: requiredText("Nama pelanggan", 100),
-  discordId: z
-    .string()
-    .trim()
-    .refine((v) => v === "" || /^\d{17,20}$/.test(v), "Discord ID berupa 17–20 digit angka.")
-    .transform((v) => (v === "" ? null : v)),
-  discordUsername: optionalText("Username Discord", 50),
 });
 export type CustomerInput = z.input<typeof customerSchema>;
+
+// ------------------------------------------------------------------ akun Discord order
+export const DISCORD_USER_ID_RE = /^\d{17,20}$/;
+
+/**
+ * Akun Discord milik satu order (dipakai semua tiket akun game-nya). Opsional saat
+ * simpan order, tetapi wajib sebelum tiket bisa dibuat.
+ */
+const discordAccountFields = {
+  discordUserId: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || DISCORD_USER_ID_RE.test(v), "Discord User ID berupa 17–20 digit angka.")
+    .transform((v) => (v === "" ? null : v)),
+  discordUsername: optionalText("Username Discord", 50),
+};
 
 // ------------------------------------------------------------------ akun game
 export const accountSchema = z.object({
@@ -99,6 +110,9 @@ export const createOrderSchema = z
   .object({
     gameId: id,
     customer: customerSchema,
+    ...discordAccountFields,
+    /** Simpan akun Discord order ini sebagai default pelanggan (tb_customer). */
+    setDiscordAsDefault: z.boolean(),
     estimatedCompletion: optionalDateTimeLocal,
     notes: optionalText("Catatan", 2000),
     accounts: z
@@ -119,6 +133,7 @@ export type CreateOrderInput = z.input<typeof createOrderSchema>;
 export type CreateOrderData = z.output<typeof createOrderSchema>;
 
 export const orderInfoSchema = z.object({
+  ...discordAccountFields,
   estimatedCompletion: optionalDateTimeLocal,
   notes: optionalText("Catatan", 2000),
 });

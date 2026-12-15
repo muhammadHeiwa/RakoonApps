@@ -10,13 +10,14 @@ import {
   type TicketMessageInput,
 } from "@/lib/validation/ticket";
 import { db, type Tx } from "@/server/db";
-import { tbCustomer, tbGame, tbOrder, tbOrderAccount, tbOrderDetail } from "@/server/db/schema";
+import { tbGame, tbOrder, tbOrderAccount, tbOrderDetail } from "@/server/db/schema";
 import { buildUpdateMessage, buildWelcomeMessage, orderCheckUrl } from "@/server/discord/messages";
 import { createTicketChannel, deleteTicketChannel, sendTicketMessage, ticketChannelName } from "@/server/discord/tickets";
 import { ServiceError } from "./errors";
 
 /**
  * Tiket Discord per akun pesanan (lihat .claude/rules/discord.md).
+ * Tiket dibuat untuk akun Discord milik order (tb_order.discord_user_id), bukan default pelanggan.
  * Yang disimpan hanya channel id (`discord_ticket_id`) dan waktu tutup (`ticket_closed_at`).
  * Isi pesan tidak pernah disimpan atau di-log.
  */
@@ -38,10 +39,9 @@ async function lockAccount(tx: Tx, orderAccountId: number) {
       orderStatus: tbOrder.orderStatus,
       orderCode: tbOrder.orderCode,
       gameName: tbGame.gameName,
-      discordId: tbCustomer.discordId,
+      discordUserId: tbOrder.discordUserId,
     })
     .from(tbOrder)
-    .innerJoin(tbCustomer, eq(tbCustomer.customerId, tbOrder.customerId))
     .innerJoin(tbGame, eq(tbGame.gameId, tbOrder.gameId))
     .where(eq(tbOrder.orderId, ref.orderId))
     .for("update");
@@ -74,14 +74,14 @@ export async function openTicket(orderAccountId: number, input: OpenTicketInput)
     const account = await lockAccount(tx, orderAccountId);
     if (isFinalStatus(account.orderStatus)) throw new ServiceError("Order sudah selesai/dibatalkan.");
     if (isOpen(account)) throw new ServiceError("Akun ini sudah punya tiket yang terbuka.");
-    if (!account.discordId) {
-      throw new ServiceError("Discord ID pelanggan belum diisi. Tiket butuh Discord ID agar pelanggan bisa melihat channel.");
+    if (!account.discordUserId) {
+      throw new ServiceError("Discord User ID order ini belum diisi. Isi dulu lewat Ubah di kartu Estimasi & catatan.");
     }
 
     const channelId = await createTicketChannel({
       name: ticketChannelName(account.orderCode, account.accountLabel),
       topic: `Order ${account.orderCode} - ${account.accountLabel}`,
-      customerDiscordId: account.discordId,
+      customerDiscordId: account.discordUserId,
     });
     try {
       await tx
@@ -93,7 +93,7 @@ export async function openTicket(orderAccountId: number, input: OpenTicketInput)
       await deleteTicketChannel(channelId).catch(() => undefined);
       throw err;
     }
-    return { ...account, channelId, discordId: account.discordId };
+    return { ...account, channelId, discordUserId: account.discordUserId };
   });
 
   try {
@@ -103,7 +103,7 @@ export async function openTicket(orderAccountId: number, input: OpenTicketInput)
         orderCode: opened.orderCode,
         accountLabel: opened.accountLabel,
         gameName: opened.gameName,
-        customerDiscordId: opened.discordId,
+        customerDiscordId: opened.discordUserId,
         checkUrl: checkUrl(),
         note: message || null,
       }),
@@ -142,11 +142,10 @@ export async function broadcastToTickets(orderId: number, input: BroadcastInput)
       accountLabel: tbOrderAccount.accountLabel,
       discordTicketId: tbOrderAccount.discordTicketId,
       orderCode: tbOrder.orderCode,
-      discordId: tbCustomer.discordId,
+      discordUserId: tbOrder.discordUserId,
     })
     .from(tbOrderAccount)
     .innerJoin(tbOrder, eq(tbOrder.orderId, tbOrderAccount.orderId))
-    .innerJoin(tbCustomer, eq(tbCustomer.customerId, tbOrder.customerId))
     .where(
       and(
         eq(tbOrderAccount.orderId, orderId),
@@ -167,7 +166,7 @@ export async function broadcastToTickets(orderId: number, input: BroadcastInput)
           orderCode: row.orderCode,
           accountLabel: row.accountLabel,
           message,
-          mentionUserId: mention ? row.discordId : null,
+          mentionUserId: mention ? row.discordUserId : null,
           checkUrl: checkUrl(),
         }),
       );
@@ -188,12 +187,11 @@ export async function sendToItemTicket(orderDetailId: number, input: TicketMessa
       ticketClosedAt: tbOrderAccount.ticketClosedAt,
       accountLabel: tbOrderAccount.accountLabel,
       orderCode: tbOrder.orderCode,
-      discordId: tbCustomer.discordId,
+      discordUserId: tbOrder.discordUserId,
     })
     .from(tbOrderDetail)
     .innerJoin(tbOrderAccount, eq(tbOrderAccount.orderAccountId, tbOrderDetail.orderAccountId))
     .innerJoin(tbOrder, eq(tbOrder.orderId, tbOrderDetail.orderId))
-    .innerJoin(tbCustomer, eq(tbCustomer.customerId, tbOrder.customerId))
     .where(eq(tbOrderDetail.orderDetailId, orderDetailId))
     .limit(1);
   if (!row || !isOpen(row)) throw new ServiceError("Akun item ini tidak punya tiket Discord yang terbuka.");
@@ -203,7 +201,7 @@ export async function sendToItemTicket(orderDetailId: number, input: TicketMessa
       orderCode: row.orderCode,
       accountLabel: row.accountLabel,
       message,
-      mentionUserId: mention ? row.discordId : null,
+      mentionUserId: mention ? row.discordUserId : null,
       checkUrl: checkUrl(),
     }),
   );

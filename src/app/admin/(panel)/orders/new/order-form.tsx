@@ -8,6 +8,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +23,7 @@ import { estimateSubtotal, unitLabel, type ProductOption } from "../product-sele
 type Game = { gameId: number; gameName: string };
 type CustomerState =
   | { status: "unknown" }
-  | { status: "found"; name: string; discord: string | null }
+  | { status: "found"; name: string }
   | { status: "new" };
 
 const emptyItem = (accountKey: string) => ({ accountKey, productId: "", qty: "1", unitPrice: "", startDate: "" });
@@ -37,7 +38,10 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
     resolver: zodResolver(createOrderSchema),
     defaultValues: {
       gameId: String(games[0]?.gameId ?? ""),
-      customer: { whatsappNumber: "", customerName: "", discordId: "", discordUsername: "" },
+      customer: { whatsappNumber: "", customerName: "" },
+      discordUserId: "",
+      discordUsername: "",
+      setDiscordAsDefault: true,
       estimatedCompletion: "",
       notes: "",
       accounts: [{ key: "1", accountLabel: "Akun 1", gameUid: "", gameServer: "" }],
@@ -68,9 +72,17 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
       form.clearErrors("customer.whatsappNumber");
       if (result.data) {
         form.setValue("customer.customerName", result.data.customerName);
-        setCustomer({ status: "found", name: result.data.customerName, discord: result.data.discordUsername });
+        // Akun Discord order diisi dari default pelanggan; admin boleh menggantinya.
+        form.setValue("discordUserId", result.data.discordId ?? "");
+        form.setValue("discordUsername", result.data.discordUsername ?? "");
+        form.setValue("setDiscordAsDefault", true);
+        setCustomer({ status: "found", name: result.data.customerName });
       } else {
-        if (customer.status === "found") form.setValue("customer.customerName", "");
+        if (customer.status === "found") {
+          form.setValue("customer.customerName", "");
+          form.setValue("discordUserId", "");
+          form.setValue("discordUsername", "");
+        }
         setCustomer({ status: "new" });
       }
     });
@@ -114,7 +126,9 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
         <Card>
           <CardHeader>
             <CardTitle>Pelanggan</CardTitle>
-            <CardDescription>Cari lewat nomor WhatsApp. Jika belum terdaftar, isi data pelanggan baru.</CardDescription>
+            <CardDescription>
+              Cari lewat nomor WhatsApp. Akun Discord disimpan per order dan terisi dari akun utama pelanggan; ganti bila pelanggan memakai akun lain.
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
             <FormField label="Nomor WhatsApp" htmlFor="wa" error={errors.customer?.whatsappNumber?.message}>
@@ -138,7 +152,6 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
               {customer.status === "found" ? (
                 <p className="flex items-center gap-2 rounded-control bg-status-success-bg px-3 py-2 text-sm text-status-success-fg">
                   <UserCheckIcon className="size-4" /> Pelanggan terdaftar: <b>{customer.name}</b>
-                  {customer.discord ? ` (${customer.discord})` : ""}
                 </p>
               ) : customer.status === "new" ? (
                 <p className="flex items-center gap-2 rounded-control bg-status-info-bg px-3 py-2 text-sm text-status-info-fg">
@@ -149,19 +162,34 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
               )}
             </div>
             {customer.status !== "found" ? (
-              <>
-                <FormField label="Nama pelanggan" htmlFor="customerName" error={errors.customer?.customerName?.message}>
-                  <Input id="customerName" maxLength={100} aria-invalid={!!errors.customer?.customerName} {...form.register("customer.customerName")} />
-                </FormField>
-                <div className="grid grid-cols-2 gap-3">
-                  <FormField label="Username Discord" htmlFor="discordUsername" error={errors.customer?.discordUsername?.message}>
-                    <Input id="discordUsername" maxLength={50} {...form.register("customer.discordUsername")} />
-                  </FormField>
-                  <FormField label="Discord ID" htmlFor="discordId" error={errors.customer?.discordId?.message}>
-                    <Input id="discordId" inputMode="numeric" maxLength={20} {...form.register("customer.discordId")} />
-                  </FormField>
-                </div>
-              </>
+              <FormField label="Nama pelanggan" htmlFor="customerName" error={errors.customer?.customerName?.message} className="md:col-span-2">
+                <Input id="customerName" maxLength={100} aria-invalid={!!errors.customer?.customerName} {...form.register("customer.customerName")} />
+              </FormField>
+            ) : null}
+
+            {/* Akun Discord order: bisa berbeda dari order sebelumnya */}
+            <FormField
+              label="Discord User ID (opsional)"
+              htmlFor="discordUserId"
+              error={errors.discordUserId?.message}
+              hint="17–20 digit. Wajib sebelum tiket bisa dibuat."
+            >
+              <Input
+                id="discordUserId"
+                inputMode="numeric"
+                maxLength={20}
+                aria-invalid={!!errors.discordUserId}
+                {...form.register("discordUserId")}
+              />
+            </FormField>
+            <FormField label="Username Discord (opsional)" htmlFor="discordUsername" error={errors.discordUsername?.message}>
+              <Input id="discordUsername" maxLength={50} {...form.register("discordUsername")} />
+            </FormField>
+            {customer.status === "found" ? (
+              <label className="flex items-center gap-2 text-sm md:col-span-2">
+                <Checkbox {...form.register("setDiscordAsDefault")} />
+                Jadikan akun Discord utama pelanggan
+              </label>
             ) : null}
           </CardContent>
         </Card>

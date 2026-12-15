@@ -34,6 +34,11 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 - Paket **dipecah**: 1 baris paket (berisi harga) + baris anak per isi paket (`parent_detail_id`, `unit_price` = 0).
 - `total_price` dihitung ulang dari jumlah `subtotal` setiap kali detail berubah.
 - `estimated_completion` diisi manual oleh admin.
+- **Akun Discord per order**: identitas pelanggan tetap nomor WhatsApp; Discord hanya jalur komunikasi yang bisa berganti.
+  - Akun Discord disimpan di `tb_order` (`discord_user_id`, `discord_username`). `tb_customer.discord_id` hanya nilai default (akun yang terakhir dipakai), tidak UNIQUE.
+  - Satu order memakai satu akun Discord untuk semua tiket akun game-nya. Tiket dibuat untuk `tb_order.discord_user_id`.
+  - Input order: Discord terisi otomatis dari default pelanggan dan bisa diganti. Checkbox "Jadikan akun Discord utama pelanggan" (default aktif) memperbarui `tb_customer` dalam transaksi yang sama. Pelanggan baru langsung memakai akun order sebagai default; Discord yang dikosongkan tidak menghapus default.
+  - Discord User ID 17–20 digit, opsional saat simpan order, wajib sebelum tiket bisa dibuat. Bisa diubah di detail order selama order belum final, kecuali saat ada tiket terbuka.
 - **`order_code`**: `KRD{yyyymmdd}{urutan order hari itu 3 digit}{5 karakter acak A-Z0-9}`, contoh `KRD20261213001ANB9P`. Tanggal zona Asia/Jakarta, urutan dihitung dalam transaksi dengan lock (ulangi jika bentrok UNIQUE), karakter acak dari `crypto`.
 
 ### Status

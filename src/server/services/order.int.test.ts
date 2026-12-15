@@ -19,7 +19,9 @@ import {
   deleteOrderAccount,
   getOrderDetail,
   removeOrderItem,
+  updateOrderInfo,
 } from "./order";
+import { findCustomerByWhatsapp } from "./customer";
 import { upsertPackageItem } from "./package";
 import { getProofFile, recordPayment } from "./payment";
 import { createProduct } from "./product";
@@ -52,7 +54,10 @@ afterAll(async () => {
 
 const baseOrder = (overrides: Partial<CreateOrderInput> = {}): CreateOrderInput => ({
   gameId: "1",
-  customer: { whatsappNumber: "0899 1111 2222", customerName: "Pelanggan Tes", discordId: "", discordUsername: "" },
+  customer: { whatsappNumber: "0899 1111 2222", customerName: "Pelanggan Tes" },
+  discordUserId: "",
+  discordUsername: "",
+  setDiscordAsDefault: true,
   estimatedCompletion: "2026-12-31T22:00",
   notes: "",
   accounts: [
@@ -87,7 +92,7 @@ describe("createOrder", () => {
     // order kedua hari ini mendapat urutan berikutnya; pelanggan sama dipakai ulang (WA format lain)
     const second = await createOrder(
       2,
-      baseOrder({ customer: { whatsappNumber: "+62 899-1111-2222", customerName: "Nama Lain", discordId: "", discordUsername: "" } }),
+      baseOrder({ customer: { whatsappNumber: "+62 899-1111-2222", customerName: "Nama Lain" } }),
     );
     expect(Number(second.orderCode.slice(11, 14))).toBe(Number(orderCode.slice(11, 14)) + 1);
     const secondDetail = (await getOrderDetail(second.orderId))!;
@@ -198,5 +203,70 @@ describe("ubah order, status, dan pembayaran", () => {
     const { orderId } = await createOrder(2, baseOrder());
     await changeOrderStatus(orderId, "cancelled");
     expect((await getOrderDetail(orderId))!.orderStatus).toBe("cancelled");
+  });
+});
+
+describe("akun Discord per order", () => {
+  const WA = "0899 2468 1357";
+  const ID_A = "400000000000000001";
+  const ID_B = "400000000000000002";
+  const ID_C = "400000000000000003";
+  const withDiscord = (discordUserId: string, discordUsername: string, setDiscordAsDefault: boolean, wa = WA) =>
+    baseOrder({
+      customer: { whatsappNumber: wa, customerName: "Pelanggan Discord" },
+      discordUserId,
+      discordUsername,
+      setDiscordAsDefault,
+    });
+  const defaultOf = async (wa = WA) => {
+    const customer = (await findCustomerByWhatsapp(wa))!;
+    return [customer.discordId, customer.discordUsername];
+  };
+  const discordOf = async (orderId: number) => {
+    const order = (await getOrderDetail(orderId))!;
+    return [order.discordUserId, order.discordUsername];
+  };
+
+  it("pelanggan baru: akun Discord order langsung jadi default pelanggan", async () => {
+    const { orderId } = await createOrder(2, withDiscord(ID_A, "akun.a", false));
+    expect(await discordOf(orderId)).toEqual([ID_A, "akun.a"]);
+    expect(await defaultOf()).toEqual([ID_A, "akun.a"]);
+  });
+
+  it("akun lain tanpa dijadikan utama: order memakai akun baru, default pelanggan tetap", async () => {
+    const { orderId } = await createOrder(2, withDiscord(ID_B, "akun.b", false));
+    expect(await discordOf(orderId)).toEqual([ID_B, "akun.b"]);
+    expect(await defaultOf()).toEqual([ID_A, "akun.a"]);
+  });
+
+  it("akun lain dijadikan utama: default pelanggan diganti, order lama tidak berubah", async () => {
+    const first = await createOrder(2, withDiscord(ID_A, "akun.a", false));
+    const { orderId } = await createOrder(2, withDiscord(ID_C, "akun.c", true));
+    expect(await discordOf(orderId)).toEqual([ID_C, "akun.c"]);
+    expect(await defaultOf()).toEqual([ID_C, "akun.c"]);
+    expect(await discordOf(first.orderId)).toEqual([ID_A, "akun.a"]);
+  });
+
+  it("Discord dikosongkan tidak menghapus default pelanggan", async () => {
+    const { orderId } = await createOrder(2, withDiscord("", "", true));
+    expect(await discordOf(orderId)).toEqual([null, null]);
+    expect(await defaultOf()).toEqual([ID_C, "akun.c"]);
+  });
+
+  it("satu akun Discord boleh dipakai pelanggan lain (tidak UNIQUE)", async () => {
+    const wa = "0899 9753 1864";
+    const { orderId } = await createOrder(2, withDiscord(ID_C, "akun.c", true, wa));
+    expect(await discordOf(orderId)).toEqual([ID_C, "akun.c"]);
+    expect(await defaultOf(wa)).toEqual([ID_C, "akun.c"]);
+  });
+
+  it("validasi Discord User ID 17-20 digit dan ubah akun Discord lewat info order", async () => {
+    await expect(createOrder(2, withDiscord("12345", "", true))).rejects.toThrow("17–20 digit");
+    const { orderId } = await createOrder(2, withDiscord("", "", false));
+    await updateOrderInfo(orderId, { discordUserId: ID_B, discordUsername: "akun.b", estimatedCompletion: "", notes: "" });
+    expect(await discordOf(orderId)).toEqual([ID_B, "akun.b"]);
+    await expect(
+      updateOrderInfo(orderId, { discordUserId: "abc", discordUsername: "", estimatedCompletion: "", notes: "" }),
+    ).rejects.toThrow("17–20 digit");
   });
 });

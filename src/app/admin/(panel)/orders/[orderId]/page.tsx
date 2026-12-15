@@ -169,7 +169,16 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
                 <dt className="text-muted-foreground">WhatsApp</dt>
                 <dd>{order.whatsappNumber}</dd>
                 <dt className="text-muted-foreground">Discord</dt>
-                <dd>{order.discordUsername ?? "-"}</dd>
+                <dd className="min-w-0">
+                  {order.discordUserId ? (
+                    <>
+                      {order.discordUsername ?? "(tanpa username)"}
+                      <span className="block font-mono text-xs text-muted-foreground">{order.discordUserId}</span>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">Belum diisi</span>
+                  )}
+                </dd>
               </dl>
             </CardContent>
           </Card>
@@ -178,7 +187,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
             <CardHeader className="flex-row items-center justify-between">
               <CardTitle>Estimasi & catatan</CardTitle>
               {!final ? (
-                <InfoDialog orderId={order.orderId} estimatedCompletion={order.estimatedCompletion} notes={order.notes} />
+                <InfoDialog
+                  orderId={order.orderId}
+                  estimatedCompletion={order.estimatedCompletion}
+                  notes={order.notes}
+                  discordUserId={order.discordUserId}
+                  discordUsername={order.discordUsername}
+                  discordLocked={order.accounts.some((a) => a.discordTicketId !== null && a.ticketClosedAt === null)}
+                />
               ) : null}
             </CardHeader>
             <CardContent className="flex flex-col gap-2 text-sm">
@@ -194,7 +210,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
             orderId={order.orderId}
             accounts={order.accounts}
             guildId={isDiscordConfigured() ? getDiscordConfig().guildId : null}
-            hasCustomerDiscord={order.discordId !== null}
+            hasOrderDiscord={order.discordUserId !== null}
             canOpen={!final}
           />
 
