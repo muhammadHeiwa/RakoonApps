@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { requireAdmin } from "@/server/auth/session";
 import { listGameOptions } from "@/server/services/game";
-import { listOrderableProducts } from "@/server/services/order";
+import { getCatalog } from "@/server/services/pricelist";
 import { OrderForm } from "./order-form";
 import type { ProductOption } from "../product-select";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Input order" };
 export default async function NewOrderPage() {
   await requireAdmin();
   const games = (await listGameOptions()).filter((game) => game.isActive === 1);
-  const productLists = await Promise.all(games.map((game) => listOrderableProducts(game.gameId)));
+  const productLists = await Promise.all(games.map((game) => getCatalog(game.gameId)));
   const productsByGame: Record<number, ProductOption[]> = Object.fromEntries(
     games.map((game, index) => [game.gameId, productLists[index] ?? []]),
   );

@@ -20,7 +20,8 @@ import { formatRupiah } from "@/lib/format";
 import { handleActionResult } from "@/lib/form-result";
 import { addOrderItemSchema, type AddOrderItemInput } from "@/lib/validation/order";
 import { addItemAction } from "../actions";
-import { estimateSubtotal, ProductSelect, unitLabel, type ProductOption } from "../product-select";
+import { ProductPicker } from "@/components/catalog/product-picker";
+import { estimateSubtotal, unitLabel, type ProductOption } from "../product-select";
 
 type Props = {
   orderId: number;
@@ -80,10 +81,15 @@ export function AddItemDialog({ orderId, orderAccountId, accountLabel, products 
             error={errors.productId?.message}
             hint={product ? `Min. ${product.minQty} ${unitLabel(product.unit)}` : undefined}
           >
-            <ProductSelect
+            <ProductPicker
               id="add-product"
               products={products}
-              {...form.register("productId", { onChange: (e) => onProductChange(e.target.value) })}
+              value={String(productId ?? "")}
+              invalid={!!errors.productId}
+              onChange={(selected) => {
+                form.setValue("productId", String(selected.productId), { shouldDirty: true, shouldValidate: true });
+                onProductChange(String(selected.productId));
+              }}
             />
           </FormField>
           <div className="grid gap-4 sm:grid-cols-2">

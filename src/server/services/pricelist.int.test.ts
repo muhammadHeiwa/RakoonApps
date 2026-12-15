@@ -4,7 +4,7 @@
  */
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { getPublicPricelist, listPublicGames } from "./pricelist";
+import { getCatalog, listPublicGames } from "./pricelist";
 
 afterAll(async () => {
   const client = (db as unknown as { $client: { end: () => Promise<void> } }).$client;
@@ -18,7 +18,7 @@ describe("pricelist publik", () => {
   });
 
   it("hanya produk aktif, urut pohon kategori, dengan isi paket", async () => {
-    const products = await getPublicPricelist(1);
+    const products = await getCatalog(1);
     const ids = products.map((p) => p.productId);
 
     expect(ids).not.toContain(4); // MOC 4.7: produk nonaktif (patch lama)

@@ -12,7 +12,8 @@ import { formatDateLabel, formatDateTimeLabel, formatRupiah } from "@/lib/format
 import { isFinalStatus, PAYMENT_METHOD_LABELS } from "@/lib/status";
 import { requireAdmin } from "@/server/auth/session";
 import { getDiscordConfig, isDiscordConfigured } from "@/server/discord/client";
-import { getOrderDetail, listOrderableProducts, type OrderDetail } from "@/server/services/order";
+import { getOrderDetail, type OrderDetail } from "@/server/services/order";
+import { getCatalog } from "@/server/services/pricelist";
 import { deleteAccountAction, removeItemAction } from "../actions";
 import { AccountDialog } from "./account-dialog";
 import { AddItemDialog } from "./add-item-dialog";
@@ -35,7 +36,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
 
   const pending = order.orderStatus === "pending_payment";
   const final = isFinalStatus(order.orderStatus);
-  const products = pending ? await listOrderableProducts(order.gameId) : [];
+  const products = pending ? await getCatalog(order.gameId) : [];
   const childrenOf = (detailId: number) => order.details.filter((d) => d.parentDetailId === detailId);
 
   return (

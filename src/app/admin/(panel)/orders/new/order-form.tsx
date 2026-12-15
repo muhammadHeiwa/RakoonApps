@@ -16,7 +16,8 @@ import { handleActionResult } from "@/lib/form-result";
 import { GAME_SERVERS } from "@/lib/status";
 import { createOrderSchema, type CreateOrderInput } from "@/lib/validation/order";
 import { createOrderAction, findCustomerAction } from "../actions";
-import { estimateSubtotal, ProductSelect, unitLabel, type ProductOption } from "../product-select";
+import { ProductPicker } from "@/components/catalog/product-picker";
+import { estimateSubtotal, unitLabel, type ProductOption } from "../product-select";
 
 type Game = { gameId: number; gameName: string };
 type CustomerState =
@@ -259,11 +260,15 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
                     hint={product ? `Min. ${product.minQty} ${unitLabel(product.unit)}${product.patch ? ` · patch ${product.patch}` : ""}` : undefined}
                     className="md:col-span-5"
                   >
-                    <ProductSelect
+                    <ProductPicker
                       id={`item-product-${index}`}
                       products={products}
-                      aria-invalid={!!rowErrors?.productId}
-                      {...form.register(`items.${index}.productId`, { onChange: (e) => onProductChange(index, e.target.value) })}
+                      value={String(item?.productId ?? "")}
+                      invalid={!!rowErrors?.productId}
+                      onChange={(selected) => {
+                        form.setValue(`items.${index}.productId`, String(selected.productId), { shouldDirty: true, shouldValidate: true });
+                        onProductChange(index, String(selected.productId));
+                      }}
                     />
                   </FormField>
                   <FormField

@@ -98,7 +98,7 @@ export function SimulatorPanel({
 }
 
 /** Qty dengan tombol -/+ (44px) dan input yang divalidasi saat selesai diketik. */
-function QtyStepper({ product, qty, onChange }: { product: SimProduct; qty: number; onChange: (qty: number) => void }) {
+export function QtyStepper({ product, qty, onChange }: { product: SimProduct; qty: number; onChange: (qty: number) => void }) {
   const { min, max } = qtyRange(product);
   const [draft, setDraft] = useState<string | null>(null);
   const unit = unitLabel(product.unit);

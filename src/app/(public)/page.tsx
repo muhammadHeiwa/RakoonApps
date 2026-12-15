@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { getPublicPricelist, listPublicGames } from "@/server/services/pricelist";
+import { getCatalog, listPublicGames } from "@/server/services/pricelist";
 import { Pricelist } from "./pricelist";
 
 export const metadata: Metadata = { title: "Pricelist" };
@@ -10,7 +10,7 @@ export default async function PricelistPage({ searchParams }: { searchParams: Pr
   const games = await listPublicGames();
   const requested = (await searchParams).game?.toUpperCase();
   const game = games.find((g) => g.gameCode === requested) ?? games[0];
-  const products = game ? await getPublicPricelist(game.gameId) : [];
+  const products = game ? await getCatalog(game.gameId) : [];
 
   return (
     <>

@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { buildCategoryTree, flattenTree } from "@/lib/category-tree";
-import type { SimProduct } from "@/lib/simulator";
+import type { CatalogProduct } from "@/lib/catalog";
 import { db } from "@/server/db";
 import { tbCategory, tbGame, tbPackageItem, tbProduct, viewActivePricelist } from "@/server/db/schema";
 
@@ -17,22 +17,12 @@ export async function listPublicGames() {
 }
 export type PublicGame = Awaited<ReturnType<typeof listPublicGames>>[number];
 
-export type PackageContentItem = { productName: string; qty: number; unit: SimProduct["unit"] };
-
-export type PublicProduct = SimProduct & {
-  /** Jalur kategori lengkap, mis. "Exploring > Planet A". */
-  category: string;
-  /** Kategori teratas, untuk chip filter. */
-  topCategory: string;
-  patch: string | null;
-  packageItems: PackageContentItem[];
-};
-
 /**
- * Pricelist publik satu game: hanya kolom dari view_active_pricelist + isi paket.
+ * Katalog produk aktif satu game: hanya kolom dari view_active_pricelist + isi paket.
  * Urut mengikuti pohon kategori (sort_order), lalu nama produk.
+ * Dipakai pricelist publik dan pemilih produk di input order admin.
  */
-export async function getPublicPricelist(gameId: number): Promise<PublicProduct[]> {
+export async function getCatalog(gameId: number): Promise<CatalogProduct[]> {
   const [rows, categories] = await Promise.all([
     db
       .select({

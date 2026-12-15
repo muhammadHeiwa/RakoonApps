@@ -61,6 +61,14 @@ export function addLine(lines: SimLine[], product: SimProduct): SimLine[] {
   );
 }
 
+/** Tambah produk dengan qty tertentu, atau ganti qty bila sudah ada (dipakai modal detail produk). */
+export function upsertLine(lines: SimLine[], product: SimProduct, qty: number): SimLine[] {
+  const next = clampQty(product, qty);
+  return lines.some((line) => line.productId === product.productId)
+    ? lines.map((line) => (line.productId === product.productId ? { ...line, qty: next } : line))
+    : [...lines, { productId: product.productId, qty: next }];
+}
+
 export function setLineQty(lines: SimLine[], product: SimProduct, qty: number): SimLine[] {
   return lines.map((line) => (line.productId === product.productId ? { ...line, qty: clampQty(product, qty) } : line));
 }

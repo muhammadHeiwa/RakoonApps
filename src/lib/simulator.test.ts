@@ -7,6 +7,7 @@ import {
   setLineQty,
   simulate,
   toCents,
+  upsertLine,
   type SimProduct,
 } from "./simulator";
 
@@ -55,6 +56,9 @@ describe("qty", () => {
       { productId: 15, qty: 1 },
     ]);
     expect(setLineQty(lines, daily, 2)[1]).toEqual({ productId: 12, qty: 7 });
+    expect(upsertLine(lines, daily, 30)[1]).toEqual({ productId: 12, qty: 30 });
+    expect(upsertLine([], daily, 3)).toEqual([{ productId: 12, qty: 7 }]);
+    expect(upsertLine(lines, pkg, 4)[2]).toEqual({ productId: 15, qty: 1 });
     expect(removeLine(lines, 1)).toHaveLength(2);
   });
 });

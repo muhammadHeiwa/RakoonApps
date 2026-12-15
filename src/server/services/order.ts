@@ -43,28 +43,7 @@ import {
 } from "./order-items";
 
 // ------------------------------------------------------------------ produk yang bisa dipesan
-
-/** Produk aktif suatu game (sumber: view_active_pricelist, sama dengan pricelist publik). */
-export async function listOrderableProducts(gameId: number) {
-  return db
-    .select({
-      productId: viewActivePricelist.productId,
-      productName: viewActivePricelist.productName,
-      category: viewActivePricelist.category,
-      serviceType: viewActivePricelist.serviceType,
-      unit: viewActivePricelist.unit,
-      price: viewActivePricelist.price,
-      isManualPrice: viewActivePricelist.isManualPrice,
-      minQty: viewActivePricelist.minQty,
-      patch: viewActivePricelist.patch,
-    })
-    .from(viewActivePricelist)
-    .innerJoin(tbProduct, eq(tbProduct.productId, viewActivePricelist.productId))
-    .innerJoin(tbCategory, eq(tbCategory.categoryId, tbProduct.categoryId))
-    .where(eq(tbCategory.gameId, gameId))
-    .orderBy(asc(viewActivePricelist.category), asc(viewActivePricelist.productName));
-}
-export type OrderableProductRow = Awaited<ReturnType<typeof listOrderableProducts>>[number];
+// Daftar produk untuk dipilih admin: getCatalog() di ./pricelist (sumber sama: view_active_pricelist).
 
 async function loadProductContext(tx: Tx, gameId: number, productIds: number[]) {
   const ids = [...new Set(productIds)];
