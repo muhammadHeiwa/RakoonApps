@@ -6,8 +6,12 @@ import { toast } from "sonner";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { ActionResult } from "@/lib/action-result";
 import { formatDateLabel } from "@/lib/format";
+import { TICKET_MESSAGE_MAX } from "@/lib/validation/ticket";
 import { isLoggableDate, PROGRESS_STATUS_META, type CalendarMonth, type ProgressStatus } from "@/lib/progress";
 import { cn } from "@/lib/utils";
 import { deleteProgressLogAction, saveProgressLogAction } from "../actions";
@@ -34,8 +38,13 @@ export function ProgressCalendar({
   endDate,
   today,
   editable,
+  productName,
+  ticketOpen,
 }: {
   orderDetailId: number;
+  productName: string;
+  /** Akun item punya tiket Discord terbuka (opsi "kirim juga ke tiket"). */
+  ticketOpen: boolean;
   months: CalendarMonth[];
   logs: Log[];
   startDate: string;
@@ -117,6 +126,8 @@ export function ProgressCalendar({
         <LogDialog
           key={selected}
           orderDetailId={orderDetailId}
+          productName={productName}
+          ticketOpen={ticketOpen}
           date={selected}
           log={byDate.get(selected)}
           onClose={() => setSelected(null)}
@@ -145,31 +156,51 @@ function Legend() {
   );
 }
 
+/** Teks awal pesan Discord; admin bebas mengubahnya sebelum dikirim. */
+const defaultTicketText = (productName: string, date: string, status: ProgressStatus, notes: string) =>
+  `Progres ${productName} - ${formatDateLabel(date)}: ${PROGRESS_STATUS_META[status].label}${notes.trim() ? ` (${notes.trim()})` : ""}`;
+
 function LogDialog({
   orderDetailId,
+  productName,
+  ticketOpen,
   date,
   log,
   onClose,
 }: {
   orderDetailId: number;
+  productName: string;
+  ticketOpen: boolean;
   date: string;
   log: Log | undefined;
   onClose: () => void;
 }) {
   const [status, setStatus] = useState<ProgressStatus>(log?.progressStatus ?? "done");
   const [notes, setNotes] = useState(log?.notes ?? "");
+  const [sendTicket, setSendTicket] = useState(false);
+  const [ticketText, setTicketText] = useState("");
   const [pending, startTransition] = useTransition();
 
-  const run = (action: () => Promise<{ ok: boolean; message?: string; error?: string }>) =>
+  const run = (action: () => Promise<ActionResult<{ warning?: string }>>) =>
     startTransition(async () => {
       const result = await action();
-      if (result.ok) {
-        toast.success(result.message ?? "Tersimpan.");
-        onClose();
-      } else {
+      if (!result.ok) {
         toast.error(result.error);
+        return;
       }
+      if (result.data?.warning) toast.warning(result.message);
+      else toast.success(result.message ?? "Tersimpan.");
+      onClose();
     });
+
+  const save = () =>
+    run(() =>
+      saveProgressLogAction(
+        orderDetailId,
+        { logDate: date, progressStatus: status, notes },
+        sendTicket ? { message: ticketText, mention: true } : undefined,
+      ),
+    );
 
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
@@ -204,6 +235,32 @@ function LogDialog({
               placeholder="Mis. akun sedang dipakai pelanggan"
             />
           </FormField>
+          {ticketOpen ? (
+            <div className="flex flex-col gap-2 rounded-control border border-border p-3">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="progress-send-ticket"
+                  checked={sendTicket}
+                  onChange={(e) => {
+                    setSendTicket(e.target.checked);
+                    if (e.target.checked && !ticketText) setTicketText(defaultTicketText(productName, date, status, notes));
+                  }}
+                />
+                <Label htmlFor="progress-send-ticket" className="font-normal">
+                  Kirim juga ke tiket Discord (mention pelanggan)
+                </Label>
+              </div>
+              {sendTicket ? (
+                <Textarea
+                  aria-label="Pesan untuk tiket Discord"
+                  value={ticketText}
+                  maxLength={TICKET_MESSAGE_MAX}
+                  rows={3}
+                  onChange={(e) => setTicketText(e.target.value)}
+                />
+              ) : null}
+            </div>
+          ) : null}
         </div>
         <DialogFooter className="sm:justify-between">
           {log ? (
@@ -225,8 +282,8 @@ function LogDialog({
             </Button>
             <Button
               type="button"
-              disabled={pending}
-              onClick={() => run(() => saveProgressLogAction(orderDetailId, { logDate: date, progressStatus: status, notes }))}
+              disabled={pending || (sendTicket && ticketText.trim() === "")}
+              onClick={save}
             >
               {pending ? "Menyimpan..." : "Simpan"}
             </Button>

@@ -84,6 +84,8 @@ export async function getProgressItem(orderDetailId: number) {
       customerName: tbCustomer.customerName,
       accountLabel: tbOrderAccount.accountLabel,
       gameUid: tbOrderAccount.gameUid,
+      discordTicketId: tbOrderAccount.discordTicketId,
+      ticketClosedAt: tbOrderAccount.ticketClosedAt,
     })
     .from(tbOrderDetail)
     .innerJoin(tbProduct, eq(tbProduct.productId, tbOrderDetail.productId))

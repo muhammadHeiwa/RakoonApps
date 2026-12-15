@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatDateLabel, formatDateTimeLabel, formatRupiah } from "@/lib/format";
 import { isFinalStatus, PAYMENT_METHOD_LABELS } from "@/lib/status";
 import { requireAdmin } from "@/server/auth/session";
+import { getDiscordConfig, isDiscordConfigured } from "@/server/discord/client";
 import { getOrderDetail, listOrderableProducts, type OrderDetail } from "@/server/services/order";
 import { deleteAccountAction, removeItemAction } from "../actions";
 import { AccountDialog } from "./account-dialog";
@@ -19,6 +20,7 @@ import { InfoDialog } from "./info-dialog";
 import { ItemEditDialog } from "./item-edit-dialog";
 import { PaymentForm } from "./payment-form";
 import { StatusActions } from "./status-actions";
+import { TicketCard } from "./ticket-card";
 
 export const metadata: Metadata = { title: "Detail order" };
 
@@ -63,7 +65,6 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
                     <CardTitle>{account.accountLabel}</CardTitle>
                     <p className="text-sm text-muted-foreground">
                       UID {account.gameUid ?? "-"} · Server {account.gameServer ?? "-"}
-                      {account.discordTicketId ? ` · Tiket Discord ${account.discordTicketId}` : ""}
                     </p>
                   </div>
                   <div className="flex gap-1">
@@ -187,6 +188,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
               <p className="whitespace-pre-wrap text-muted-foreground">{order.notes ?? "Tidak ada catatan."}</p>
             </CardContent>
           </Card>
+
+          <TicketCard
+            orderId={order.orderId}
+            accounts={order.accounts}
+            guildId={isDiscordConfigured() ? getDiscordConfig().guildId : null}
+            hasCustomerDiscord={order.discordId !== null}
+            canOpen={!final}
+          />
 
           <Card>
             <CardHeader>

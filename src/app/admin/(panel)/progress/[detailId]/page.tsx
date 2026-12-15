@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateLabel, todayJakarta } from "@/lib/format";
 import { buildCalendarMonths, daysBetweenInclusive, itemPeriod, lastLoggableDate } from "@/lib/progress";
 import { requireAdmin } from "@/server/auth/session";
+import { isDiscordConfigured } from "@/server/discord/client";
 import { getProgressItem } from "@/server/services/progress";
 import { ProgressBar } from "../progress-bar";
 import { ProgressCalendar } from "./progress-calendar";
@@ -77,6 +78,8 @@ export default async function ProgressDetailPage({ params }: { params: Promise<{
                 endDate={period.endDate}
                 today={today}
                 editable={blockedReason === null}
+                productName={item.productName}
+                ticketOpen={item.discordTicketId !== null && item.ticketClosedAt === null && isDiscordConfigured()}
               />
             ) : (
               <p className="py-6 text-center text-sm text-muted-foreground">Periode belum ditentukan.</p>
