@@ -1,0 +1,123 @@
+# Setiap push/PR: cek, test di MySQL 8, build, dan uji paket rilis.
+# Deploy hanya manual: Actions > CI > Run workflow > centang "deploy" (branch main).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Kirim ke VPS setelah semua cek lolos
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pci-only"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      # Action dikunci ke commit SHA (kebijakan supply chain).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Cek paket terlarang
+        run: node scripts/check-lockfile.mjs
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+        env:
+          DATABASE_URL: mysql://root:ci-only@127.0.0.1:3306/db_toko_joki
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm release:package
+      - run: tar -czf release.tgz -C release .
+
+      - name: Uji paket rilis (server baru, MySQL 8)
+        env:
+          MYSQL_PWD: ci-only
+        run: |
+          set -euo pipefail
+          # Tanpa node_modules/.next proyek, supaya paket terbukti berdiri sendiri.
+          mv node_modules .next release "$RUNNER_TEMP/"
+          app="$RUNNER_TEMP/app/releases/ci"
+          mkdir -p "$app" "$RUNNER_TEMP/app/shared" "$RUNNER_TEMP/proofs"
+          tar -xzf release.tgz -C "$app"
+          if find "$app" -name '.env*' | grep -q .; then echo "Ada .env di paket rilis"; exit 1; fi
+          find "$app/deploy" -name '*.sh' -exec bash -n {} \;
+
+          mysql -h 127.0.0.1 -uroot < "$app/database/init-production.sql"
+          {
+            echo "DATABASE_URL=mysql://root:ci-only@127.0.0.1:3306/db_toko_joki"
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "PROOF_STORAGE_DIR=$RUNNER_TEMP/proofs"
+          } > "$RUNNER_TEMP/app/shared/.env"
+          node --env-file="$RUNNER_TEMP/app/shared/.env" "$app/scripts/cleanup-proofs.ts"
+          printf 'ci-password\nci-password\n' |
+            node --env-file="$RUNNER_TEMP/app/shared/.env" "$app/scripts/set-admin-password.mjs" owner
+
+          cd "$app"
+          NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3000 \
+            node --env-file="$RUNNER_TEMP/app/shared/.env" server.js &
+          curl -fsS -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:3000/
+          curl -fsS -o /dev/null http://127.0.0.1:3000/cek-pesanan
+          curl -fsS -o /dev/null http://127.0.0.1:3000/brand/rakoonapps-logo.png
+          kill %1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy
+        with:
+          name: release
+          path: release.tgz
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    concurrency: production
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - name: Kirim dan aktifkan rilis
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          id="$(TZ=Asia/Jakarta date +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}"
+          dir="/var/www/rakoonapps/releases/$id"
+          remote=(ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST")
+          "${remote[@]}" "mkdir -p '$dir' && tar -xzf - -C '$dir'" < release.tgz
+          "${remote[@]}" "bash '$dir/deploy/activate.sh'"

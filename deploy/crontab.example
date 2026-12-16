@@ -1,0 +1,9 @@
+# Pasang di user deploy: crontab -e
+# Jam mengikuti zona waktu server: sudo timedatectl set-timezone Asia/Jakarta, lalu restart cron.
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# 02:00 hapus bukti pembayaran yang lebih dari 40 hari
+0 2 * * * node --env-file=/var/www/rakoonapps/shared/.env /var/www/rakoonapps/current/scripts/cleanup-proofs.ts >> /var/www/rakoonapps/shared/logs/cron.log 2>&1
+
+# 03:00 backup database + bukti ke luar VPS (setelah retensi, supaya bukti kedaluwarsa tidak ikut)
+0 3 * * * bash /var/www/rakoonapps/current/deploy/backup.sh >> /var/www/rakoonapps/shared/logs/cron.log 2>&1

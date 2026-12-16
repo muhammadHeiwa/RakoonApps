@@ -33,6 +33,9 @@ pnpm dev                      # http://localhost:3000/admin
 | `pnpm typecheck` / `lint` / `test` | TypeScript, ESLint, Vitest |
 | `pnpm check:lockfile` | memeriksa `pnpm-lock.yaml` terhadap daftar paket terlarang |
 | `pnpm admin:set-password <username>` | mengisi password admin (bcrypt) |
+| `pnpm proofs:cleanup [--dry-run]` | menghapus bukti pembayaran yang lebih dari 40 hari (di VPS lewat cron) |
+| `pnpm discord:check` | memeriksa konfigurasi Discord, hanya membaca |
+| `pnpm release:package` | menyusun `release/` untuk VPS dari hasil `pnpm build` |
 | `pnpm db:pull` | introspeksi skema (lihat catatan di bawah) |
 
 ## Bukti pembayaran
@@ -40,7 +43,7 @@ pnpm dev                      # http://localhost:3000/admin
 - Disimpan sebagai WebP di `PROOF_STORAGE_DIR` (default `./storage/proofs`, di luar `public/`), hanya bisa dibuka lewat `/api/proofs/[paymentId]` dengan session admin.
 - `proof_path` di DB relatif terhadap folder itu, mis. `2026/12/KRD20261213001ANB9P-X7K2QD.webp`. Path di data contoh (`proofs/...`) hanya ilustrasi; filenya tidak ada.
 - Saat produksi, arahkan `PROOF_STORAGE_DIR` ke folder di luar folder aplikasi (lihat `.claude/rules/deploy.md`).
-- `next build` (output standalone) ikut menyalin `.env` yang ada saat build; jangan build dengan `.env` berisi secret.
+- `next build` (output standalone) ikut menyalin `.env` yang ada saat build. Kirim hanya hasil `pnpm release:package` ke server; `.env` tidak disertakan di sana.
 
 ## Rate limit & Nginx
 
@@ -52,6 +55,10 @@ pnpm dev                      # http://localhost:3000/admin
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   ```
 - Jangan buka port aplikasi (3000) ke publik; akses hanya lewat Nginx.
+
+## Deploy
+
+Lihat [deploy/README.md](deploy/README.md).
 
 ## Tes
 
