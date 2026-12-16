@@ -13,6 +13,7 @@
     "check:lockfile": "node scripts/check-lockfile.mjs",
     "db:pull": "drizzle-kit pull",
     "admin:set-password": "node --env-file=.env scripts/set-admin-password.mjs",
+    "proofs:cleanup": "node --env-file=.env scripts/cleanup-proofs.ts",
     "discord:check": "node --env-file=.env scripts/check-discord.mjs"
   },
   "dependencies": {
