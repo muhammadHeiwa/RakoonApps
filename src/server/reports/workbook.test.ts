@@ -13,7 +13,7 @@ const data: ReportData = {
       orderDate: "2026-12-01 10:22:39",
       customerId: 1,
       customerName: "Budi",
-      contactType: "whatsapp",
+      contactType: "number",
       contactValue: "081234567890",
       tiktokUsername: "budi.hsr",
       adminName: "Admin Utama",
@@ -47,7 +47,7 @@ const data: ReportData = {
     {
       customerId: 1,
       customerName: "Budi",
-      contactType: "whatsapp",
+      contactType: "number",
       contactValue: "081234567890",
       tiktokUsername: "budi.hsr",
       orderCount: 1,

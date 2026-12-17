@@ -18,7 +18,7 @@ const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_PER_IP = 10;
 const MAX_FAILED_PER_CODE = 5; // melindungi satu kode dari tebakan kontak dari banyak IP
 
-const NOT_FOUND = "Pesanan tidak ditemukan. Periksa kembali kode order dan nomor WhatsApp / email yang dipakai saat memesan.";
+const NOT_FOUND = "Pesanan tidak ditemukan. Periksa kembali kode order dan nomor / email yang dipakai saat memesan.";
 
 export async function checkOrderAction(_prev: OrderCheckState, formData: FormData): Promise<OrderCheckState> {
   const rawCode = String(formData.get("orderCode") ?? "").slice(0, 40);

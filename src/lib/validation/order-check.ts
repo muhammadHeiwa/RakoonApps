@@ -10,7 +10,7 @@ export const orderCheckSchema = z.object({
     .trim()
     .transform((value) => value.toUpperCase().replace(/\s+/g, ""))
     .pipe(z.string().regex(ORDER_CODE_RE, "Format kode order tidak valid (contoh: KRD20261213001ANB9P).")),
-  /** Nomor WhatsApp atau email yang dipakai saat memesan; normalisasi sama dengan input order. */
+  /** Nomor atau email yang dipakai saat memesan; normalisasi sama dengan input order. */
   contact: contactSchema,
 });
 

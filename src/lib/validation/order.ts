@@ -49,7 +49,7 @@ export const tiktokSchema = z
 
 // ------------------------------------------------------------------ pelanggan
 /**
- * Identitas pelanggan = kontak (nomor WhatsApp atau email, `{ type, value }` setelah parse).
+ * Identitas pelanggan = kontak (nomor atau email, `{ type, value }` setelah parse).
  * Akun Discord disimpan per order (lihat discordAccountFields).
  */
 export const customerSchema = z.object({

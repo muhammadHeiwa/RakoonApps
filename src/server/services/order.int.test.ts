@@ -82,7 +82,7 @@ describe("createOrder", () => {
     expect(order).toMatchObject({
       orderStatus: "pending_payment",
       totalPrice: "121000.00",
-      contactType: "whatsapp",
+      contactType: "number",
       contactValue: "089911112222",
       estimatedCompletion: "2026-12-31 22:00:00",
     });
@@ -90,10 +90,10 @@ describe("createOrder", () => {
     const daily = order.details.find((d) => d.productId === 12)!;
     expect(daily).toMatchObject({ startDate: "2026-12-20", endDate: "2026-12-26", subtotal: "21000.00" });
 
-    // order kedua hari ini mendapat urutan berikutnya; pelanggan sama dipakai ulang (WA format lain)
+    // order kedua hari ini mendapat urutan berikutnya; pelanggan sama dipakai ulang (nomor sama, pemisah berbeda)
     const second = await createOrder(
       2,
-      baseOrder({ customer: { contact: "+62 899-1111-2222", customerName: "Nama Lain" } }),
+      baseOrder({ customer: { contact: "(0899) 1111-2222", customerName: "Nama Lain" } }),
     );
     expect(Number(second.orderCode.slice(11, 14))).toBe(Number(orderCode.slice(11, 14)) + 1);
     const secondDetail = (await getOrderDetail(second.orderId))!;
@@ -300,7 +300,7 @@ describe("username TikTok pelanggan", () => {
   });
 });
 
-describe("kontak pelanggan WhatsApp atau email", () => {
+describe("kontak pelanggan nomor atau email", () => {
   it("email: contact_type email, huruf kecil, dan dipakai ulang tanpa membedakan huruf besar", async () => {
     const order = (contact: string) => baseOrder({ customer: { contact, customerName: "Pelanggan Email" } });
     const first = await createOrder(2, order(" Pelanggan.Email@Example.COM "));
@@ -310,6 +310,18 @@ describe("kontak pelanggan WhatsApp atau email", () => {
     const second = await createOrder(2, order("pelanggan.email@example.com"));
     expect((await getOrderDetail(second.orderId))!.customerId).toBe(detail.customerId);
     expect((await findCustomerByContact("PELANGGAN.EMAIL@example.com"))?.customerId).toBe(detail.customerId);
+  });
+
+  it("nomor: bukan hanya HP, awalan tidak diubah (62… dan 08… pelanggan berbeda)", async () => {
+    const order = (contact: string) => baseOrder({ customer: { contact, customerName: "Pelanggan Nomor" } });
+    const local = await createOrder(2, order("0899 8642 0000"));
+    const intl = await createOrder(2, order("+62 899-8642-0000"));
+    const short = await createOrder(2, order("12345"));
+    const [a, b, c] = await Promise.all([local, intl, short].map((o) => getOrderDetail(o.orderId)));
+    expect(a).toMatchObject({ contactType: "number", contactValue: "089986420000" });
+    expect(b).toMatchObject({ contactType: "number", contactValue: "6289986420000" });
+    expect(c).toMatchObject({ contactType: "number", contactValue: "12345" });
+    expect(b!.customerId).not.toBe(a!.customerId);
   });
 
   it("kontak tidak valid ditolak saat membuat order", async () => {

@@ -1,32 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { contactSchema, normalizeContact, normalizePhone } from "./contact";
+import { contactSchema, normalizeContact, normalizeNumber } from "./contact";
 
 const parse = (input: string) => contactSchema.safeParse(input);
 
-describe("normalizePhone", () => {
-  it("08…, 62…, +62…, dan 8… menjadi format 08", () => {
-    expect(normalizePhone("0812 3456 7890")).toBe("081234567890");
-    expect(normalizePhone("6281234567890")).toBe("081234567890");
-    expect(normalizePhone("+62 812-3456-7890")).toBe("081234567890");
-    expect(normalizePhone("81234567890")).toBe("081234567890");
+describe("normalizeNumber", () => {
+  it("membuang spasi, -, +, titik, kurung; awalan tidak diubah", () => {
+    expect(normalizeNumber("0812 3456 7890")).toBe("081234567890");
+    expect(normalizeNumber("+62 812-3456-7890")).toBe("6281234567890");
+    expect(normalizeNumber("(0812) 3456.7890")).toBe("081234567890");
+    expect(normalizeNumber("81234567890")).toBe("81234567890");
   });
 });
 
 describe("contactSchema", () => {
-  it("nomor HP: type whatsapp, dinormalisasi", () => {
-    expect(parse("+62 812-3456-7890").data).toEqual({ type: "whatsapp", value: "081234567890" });
-    expect(parse("(0812) 3456.7890").data).toEqual({ type: "whatsapp", value: "081234567890" });
+  it("nomor: type number, hanya pemisah yang dibuang", () => {
+    expect(parse("+62 812-3456-7890").data).toEqual({ type: "number", value: "6281234567890" });
+    expect(parse("0812 3456 7890").data).toEqual({ type: "number", value: "081234567890" });
   });
 
-  it("nomor HP: panjang 10–14 digit", () => {
-    expect(parse("0812345678").success).toBe(true); // 10 digit
-    expect(parse("08123456789012").success).toBe(true); // 14 digit
-    expect(parse("081234567").success).toBe(false); // 9 digit
-    expect(parse("081234567890123").success).toBe(false); // 15 digit
+  it("nomor bukan HP juga diterima (bebas awalan), 5–20 digit", () => {
+    expect(parse("12345").data).toEqual({ type: "number", value: "12345" }); // 5 digit
+    expect(parse("800123456").data).toEqual({ type: "number", value: "800123456" });
+    expect(parse("1".repeat(20)).success).toBe(true); // 20 digit
+    expect(parse("1234").success).toBe(false); // 4 digit
+    expect(parse("1".repeat(21)).success).toBe(false); // 21 digit
   });
 
-  it("nomor HP: menolak huruf", () => {
+  it("nomor: menolak huruf dan simbol lain", () => {
     expect(parse("0812abc7890").error?.issues[0]?.message).toContain("hanya boleh berisi angka");
+    expect(parse("0812#7890").success).toBe(false);
   });
 
   it("email: type email, huruf kecil", () => {
@@ -47,6 +49,6 @@ describe("contactSchema", () => {
 describe("normalizeContact", () => {
   it("menentukan type otomatis", () => {
     expect(normalizeContact("Sinta@Mail.com")).toEqual({ type: "email", value: "sinta@mail.com" });
-    expect(normalizeContact("62 812 9876 5432")).toEqual({ type: "whatsapp", value: "081298765432" });
+    expect(normalizeContact("62 812 9876 5432")).toEqual({ type: "number", value: "6281298765432" });
   });
 });

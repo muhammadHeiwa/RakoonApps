@@ -160,7 +160,7 @@ export const tbCustomer = mysqlTable(
   {
     customerId: int("customer_id", { unsigned: true }).autoincrement().primaryKey(),
     customerName: varchar("customer_name", { length: 100 }).notNull(),
-    /** Identitas pelanggan: WhatsApp 08xx atau email huruf kecil (src/lib/contact.ts). */
+    /** Identitas pelanggan: nomor (angka saja, 5–20 digit) atau email huruf kecil (src/lib/contact.ts). */
     contactType: mysqlEnum("contact_type", CONTACT_TYPES).notNull(),
     contactValue: varchar("contact_value", { length: 100 }).notNull(),
     /** Default akun Discord (terakhir dipakai). Akun per order ada di tb_order. */

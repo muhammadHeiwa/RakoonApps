@@ -103,8 +103,8 @@ CREATE TABLE tb_admin (
 CREATE TABLE tb_customer (
     customer_id      INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     customer_name    VARCHAR(100) NOT NULL,
-    contact_type     ENUM('whatsapp','email') NOT NULL, -- set automatically from contact_value
-    contact_value    VARCHAR(100) NOT NULL,             -- WhatsApp 08xx (10-14 digits) or lowercase email; customer identity
+    contact_type     ENUM('number','email') NOT NULL,   -- set automatically from contact_value
+    contact_value    VARCHAR(100) NOT NULL,             -- number (digits only, 5-20, prefix as typed) or lowercase email; customer identity
     discord_id       VARCHAR(30)  NULL,                 -- default: Discord account used most recently
     discord_username VARCHAR(50)  NULL,
     tiktok_username  VARCHAR(50)  NULL,                 -- optional, stored without "@", lowercase
@@ -423,7 +423,7 @@ INSERT INTO tb_admin (username, password_hash, admin_name, role) VALUES
 ('admin', '$2y$10$contohhashbcryptbukanpasswordasli', 'Admin Utama', 'admin');
 
 INSERT INTO tb_customer (customer_name, contact_type, contact_value, discord_id, discord_username, tiktok_username) VALUES
-('Budi',  'whatsapp', '081234567890', '100000000000000001', 'budi_trailblazer', 'budi.trailblazer'),
+('Budi',  'number', '081234567890', '100000000000000001', 'budi_trailblazer', 'budi.trailblazer'),
 ('Sinta', 'email', 'sinta.hsr@example.com', '100000000000000002', 'sinta.hsr', NULL);
 
 -- Budi's order: 2 accounts in a single order

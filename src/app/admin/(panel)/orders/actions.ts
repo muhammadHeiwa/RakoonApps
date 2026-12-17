@@ -37,7 +37,7 @@ function revalidateOrder(orderId?: number) {
 export async function findCustomerAction(contact: string): Promise<ActionResult<CustomerSummary | null>> {
   return adminAction(async () => {
     const parsed = contactSchema.safeParse(contact);
-    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Nomor WhatsApp / email tidak valid." };
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Nomor / email tidak valid." };
     return { ok: true, data: await findCustomerByContact(parsed.data.value) };
   });
 }

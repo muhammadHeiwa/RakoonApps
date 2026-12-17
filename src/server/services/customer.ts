@@ -31,7 +31,7 @@ const customerColumns = {
 };
 
 /**
- * Cari pelanggan lewat nomor WhatsApp atau email (dinormalisasi dengan contactSchema).
+ * Cari pelanggan lewat nomor atau email (dinormalisasi dengan contactSchema).
  * Kontak yang tidak valid dianggap tidak ditemukan.
  */
 export async function findCustomerByContact(contact: string): Promise<CustomerSummary | null> {

@@ -8,7 +8,7 @@ export const PAYMENT_METHODS = ["qris", "bank_transfer"] as const;
 export const PROGRESS_STATUSES = ["done", "missed"] as const;
 export const PROGRESS_TRACKINGS = ["none", "daily", "weekly"] as const;
 export type ProgressTracking = (typeof PROGRESS_TRACKINGS)[number];
-export const CONTACT_TYPES = ["whatsapp", "email"] as const;
+export const CONTACT_TYPES = ["number", "email"] as const;
 export type ContactType = (typeof CONTACT_TYPES)[number];
 
 export type ServiceType = (typeof SERVICE_TYPES)[number];

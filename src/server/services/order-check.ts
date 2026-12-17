@@ -6,7 +6,7 @@ import { db } from "@/server/db";
 import { viewOrderCheck } from "@/server/db/schema";
 
 /**
- * Cek pesanan publik dari view_order_check. Kode order DAN kontak (WhatsApp/email) harus cocok;
+ * Cek pesanan publik dari view_order_check. Kode order DAN kontak (nomor/email) harus cocok;
  * bila salah satu tidak cocok hasilnya sama (null) agar tidak membocorkan data.
  * Kontak tidak ikut dikembalikan.
  */

@@ -130,11 +130,11 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
           <CardHeader>
             <CardTitle>Pelanggan</CardTitle>
             <CardDescription>
-              Cari lewat nomor WhatsApp atau email. Akun Discord disimpan per order dan terisi dari akun utama pelanggan; ganti bila pelanggan memakai akun lain.
+              Cari lewat nomor (WhatsApp atau nomor unik lain) atau email. Akun Discord disimpan per order dan terisi dari akun utama pelanggan; ganti bila pelanggan memakai akun lain.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
-            <FormField label="Nomor WhatsApp / Email" htmlFor="contact" error={errors.customer?.contact?.message}>
+            <FormField label="Nomor / Email" htmlFor="contact" error={errors.customer?.contact?.message}>
               <div className="flex gap-2">
                 <Input
                   id="contact"
@@ -164,7 +164,7 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
                   <UserPlusIcon className="size-4" /> Pelanggan baru
                 </p>
               ) : (
-                <p className="py-2 text-sm text-muted-foreground">{lookupPending ? "Mencari..." : "Isi nomor WhatsApp / email lalu cari."}</p>
+                <p className="py-2 text-sm text-muted-foreground">{lookupPending ? "Mencari..." : "Isi nomor / email lalu cari."}</p>
               )}
             </div>
             {customer.status !== "found" ? (

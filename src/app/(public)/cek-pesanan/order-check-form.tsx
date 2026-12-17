@@ -35,7 +35,7 @@ export function OrderCheckForm() {
                 className="h-11 uppercase"
               />
             </FormField>
-            <FormField label="Nomor WhatsApp / Email" htmlFor="contact" error={state.fieldErrors?.contact}>
+            <FormField label="Nomor / Email" htmlFor="contact" error={state.fieldErrors?.contact}>
               <Input
                 id="contact"
                 name="contact"
