@@ -35,7 +35,7 @@ export function Pricelist({ gameName, products }: { gameName: string; products: 
   return (
     <div className="grid gap-6 pb-24 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-0">
       <div className="min-w-0">
-        <div className="sticky top-0 z-10 -mx-4 mb-4 bg-background/95 px-4 py-3 backdrop-blur">
+        <div className="sticky top-0 z-10 -mx-4 mb-4 bg-glass-strong px-4 py-3 backdrop-blur-xl backdrop-saturate-150">
           <CatalogToolbar filter={filter} />
         </div>
         <p className="mb-4 text-sm text-muted-foreground">Klik produk untuk melihat detail dan menambahkannya ke simulasi.</p>
@@ -59,7 +59,7 @@ export function Pricelist({ gameName, products }: { gameName: string; products: 
       </aside>
 
       {/* Mobile: bar di bawah + panel dalam dialog */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface p-3 lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-glass-border bg-glass-strong p-3 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
         <Button size="lg" className="w-full justify-between" onClick={() => setSheetOpen(true)}>
           <span className="inline-flex items-center gap-2">
             <CalculatorIcon /> Simulasi ({result.rows.length})

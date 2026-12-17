@@ -46,6 +46,16 @@
   --status-danger-fg: #a12b2b;
   --status-neutral-bg: #edf1ef;
   --status-neutral-fg: #56665f;
+
+  /* Liquid glass (halus): permukaan tembus pandang di atas bulatan gradasi brand */
+  --glass: rgb(255 255 255 / 0.62);         /* kartu */
+  --glass-strong: rgb(255 255 255 / 0.86);  /* header, sidebar, dialog (ada blur) */
+  --glass-border: rgb(220 229 225 / 0.75);
+  --glass-highlight: rgb(255 255 255 / 0.9);
+  --glass-drop: 0 8px 28px rgb(16 32 26 / 0.07);
+  --glass-blob-1: rgb(46 158 106 / 0.22);
+  --glass-blob-2: rgb(59 167 160 / 0.16);
+  --glass-blob-3: rgb(47 111 214 / 0.18);
 }
 
 .dark {
@@ -82,6 +92,28 @@
   --status-danger-fg: #f08a8a;
   --status-neutral-bg: #1f2a26;
   --status-neutral-fg: #9db0a8;
+
+  --glass: rgb(20 29 26 / 0.58);
+  --glass-strong: rgb(20 29 26 / 0.84);
+  --glass-border: rgb(232 240 236 / 0.1);
+  --glass-highlight: rgb(232 240 236 / 0.1);
+  --glass-drop: 0 8px 28px rgb(0 0 0 / 0.35);
+  --glass-blob-1: rgb(46 158 106 / 0.2);
+  --glass-blob-2: rgb(59 167 160 / 0.12);
+  --glass-blob-3: rgb(47 111 214 / 0.18);
+}
+
+/* Pengguna yang meminta transparansi dikurangi mendapat permukaan padat seperti dulu. */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  .dark {
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
+    --glass-border: var(--border);
+    --glass-blob-1: transparent;
+    --glass-blob-2: transparent;
+    --glass-blob-3: transparent;
+  }
 }
 
 @theme inline {
@@ -120,6 +152,12 @@
   --color-status-neutral-bg: var(--status-neutral-bg);
   --color-status-neutral-fg: var(--status-neutral-fg);
 
+  /* Liquid glass: bg-glass, bg-glass-strong, border-glass-border, shadow-glass */
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-glass-border: var(--glass-border);
+  --shadow-glass: inset 0 1px 0 var(--glass-highlight), var(--glass-drop);
+
   /* Tipografi: Inter untuk body/UI, Nunito untuk heading & angka besar */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-nunito), var(--font-inter), ui-sans-serif, sans-serif;
@@ -144,6 +182,18 @@
     @apply bg-background text-foreground font-sans antialiased;
     font-size: 15px;
     line-height: 1.5;
+  }
+  /* Latar liquid glass: bulatan gradasi brand yang samar dan diam di tempat (di belakang semua konten). */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(36rem circle at 6% -4%, var(--glass-blob-1), transparent 70%),
+      radial-gradient(32rem circle at 96% 22%, var(--glass-blob-3), transparent 70%),
+      radial-gradient(40rem circle at 45% 108%, var(--glass-blob-2), transparent 70%);
   }
   h1,
   h2,

@@ -124,7 +124,7 @@ function OrderCard({ order }: { order: OrderRow }) {
   return (
     <Link
       href={`/admin/orders/${order.orderId}`}
-      className="group flex flex-col gap-3 rounded-card border border-border bg-card p-4 transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+      className="group flex flex-col gap-3 rounded-card border border-border bg-glass p-4 shadow-glass transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">

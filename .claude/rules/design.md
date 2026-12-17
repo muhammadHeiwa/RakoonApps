@@ -45,7 +45,12 @@ Status (terpisah dari warna brand):
 | Netral / Nonaktif / Antre | `#EDF1EF` / `#56665F` | `#1F2A26` / `#9DB0A8` |
 
 Aturan:
-- Gradasi brand hanya sebagai **aksen**: garis tipis di atas header publik, hero kecil di pricelist, indikator menu aktif, batang grafik periode berjalan. Bukan latar halaman penuh atau latar teks panjang.
+- Gradasi brand hanya sebagai **aksen**: garis tipis di atas header publik, hero kecil di pricelist, indikator menu aktif, batang grafik periode berjalan, dan **bulatan latar liquid glass** (lihat di bawah). Bukan latar halaman penuh yang pekat atau latar teks panjang.
+- **Liquid glass (halus)**, publik + admin. Latar: 3 bulatan gradasi brand samar (`--glass-blob-1..3`) yang diam di tempat (`body::before`). Token di `globals.css`, dipakai lewat kelas Tailwind:
+  - Kartu (`Card`, kartu produk, kartu pesanan): `bg-glass` + `shadow-glass` (garis terang tipis di tepi atas + bayangan lembut), tanpa blur.
+  - Lapisan mengambang (header publik & admin, sidebar, bar sticky/bawah, dialog, sheet): `bg-glass-strong` + `backdrop-blur-xl backdrop-saturate-150`, border `border-glass-border`. Overlay dialog `bg-black/40` + blur tipis.
+  - Tetap padat (`--surface`): input, select, tombol, chip filter, tabel/isi teks, tooltip grafik, toast. Badge status tetap memakai warna status.
+  - `prefers-reduced-transparency: reduce` → semua token kaca kembali padat dan bulatan hilang.
 - Teks wajib kontras ≥ 4.5:1 di kedua tema. Teks di atas gradasi hanya jika putih, tebal, dan ≥ 18px.
 - Grafik: periode berjalan `--primary`, periode lain `--secondary` dengan opacity ~55%.
 - Mode terang & gelap wajib ada: default mengikuti sistem, toggle manual disimpan di cookie.
@@ -58,7 +63,7 @@ Aturan:
 
 ## Bentuk & komponen
 - Radius: kartu 12px, input/tombol 8px, chip/badge 999px.
-- Kartu: `--surface`, border 1px `--border`, tanpa bayangan berat.
+- Kartu: kaca `--glass`, border 1px `--glass-border`, `shadow-glass` (lembut, tanpa bayangan berat).
 - Tombol utama `--primary`, sekunder outline `--border`, aksi positif kedua (mis. "+ Simulasi") outline `--primary`.
 - Target sentuh minimal 44px di halaman publik.
 - Ikon lucide-react, 16–20px. Tanpa emoji di UI.

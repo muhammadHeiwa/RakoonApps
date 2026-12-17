@@ -14,10 +14,10 @@ const SheetTitle = SheetPrimitive.Title;
 function SheetContent({ className, children, ...props }: React.ComponentProps<typeof SheetPrimitive.Content>) {
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+      <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <SheetPrimitive.Content
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex h-full w-[260px] flex-col border-r border-border bg-surface data-[state=open]:animate-in data-[state=open]:slide-in-from-left",
+          "fixed inset-y-0 left-0 z-50 flex h-full w-[260px] flex-col border-r border-glass-border bg-glass-strong shadow-glass backdrop-blur-xl backdrop-saturate-150 data-[state=open]:animate-in data-[state=open]:slide-in-from-left",
           className,
         )}
         {...props}

@@ -154,7 +154,7 @@ export function CatalogCard({
       onClick={onClick}
       aria-pressed={selected}
       className={cn(
-        "group flex h-full flex-col gap-3 rounded-card border bg-card p-4 text-left transition-colors",
+        "group flex h-full flex-col gap-3 rounded-card border bg-glass p-4 text-left shadow-glass transition-colors",
         "hover:border-primary focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
         selected ? "border-primary bg-primary-soft" : "border-border",
       )}

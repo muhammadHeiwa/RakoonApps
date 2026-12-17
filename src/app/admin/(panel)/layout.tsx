@@ -16,7 +16,7 @@ export default async function AdminPanelLayout({ children }: { children: React.R
 
   return (
     <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-border bg-surface lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-glass-border bg-glass-strong backdrop-blur-xl backdrop-saturate-150 lg:flex">
         <Link href="/admin" className="px-5 py-4">
           <BrandLogo />
         </Link>
@@ -26,7 +26,7 @@ export default async function AdminPanelLayout({ children }: { children: React.R
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-surface/95 px-4 backdrop-blur">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-glass-border bg-glass-strong px-4 backdrop-blur-xl backdrop-saturate-150">
           <MobileNav role={admin.role} />
           <div className="ml-auto flex items-center gap-1">
             <span className="mr-2 hidden text-sm text-muted-foreground sm:inline">
