@@ -51,6 +51,10 @@ jobs:
         env:
           DATABASE_URL: mysql://root:ci-only@127.0.0.1:3306/db_toko_joki
       - run: pnpm build
+        env:
+          # Build hanya memuat modul DB, tidak terhubung. Port 1 sengaja tidak aktif:
+          # halaman yang keliru di-prerender dari DB akan menggagalkan build.
+          DATABASE_URL: mysql://build@127.0.0.1:1/build
       - run: pnpm typecheck
       - run: pnpm release:package
       - run: tar -czf release.tgz -C release .
