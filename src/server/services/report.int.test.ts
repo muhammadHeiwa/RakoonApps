@@ -130,4 +130,24 @@ describe("getReportData", () => {
     await expect(getReportData({ from: today, to: today, statuses: [] })).rejects.toThrow();
     await expect(getReportData({ from: "2026-12-31", to: "2026-12-01", statuses: ["paid"] })).rejects.toThrow();
   });
+
+describe("sheet progres", () => {
+  it("memuat item harian/mingguan (termasuk isi paket), bukan item tanpa pelacakan", async () => {
+    const data = await getReportData({ from: today, to: today, statuses: ["pending_payment", "paid", "in_progress", "completed"] });
+    const rows = data.progress.filter((row) => row.orderCode === paidCode);
+    expect(rows).toEqual([
+      {
+        orderCode: paidCode,
+        accountLabel: "Akun Laporan",
+        productName: "Daily",
+        tracking: "daily",
+        target: 7,
+        done: 0,
+        missed: 0,
+        unlogged: 7,
+      },
+    ]);
+    expect(data.progress.some((row) => row.orderCode === cancelledCode)).toBe(false);
+  });
+});
 });

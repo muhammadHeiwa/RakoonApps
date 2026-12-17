@@ -2,6 +2,7 @@ import "server-only";
 import ExcelJS from "exceljs";
 import { CONTACT_TYPE_LABEL } from "@/lib/contact";
 import { formatRupiah } from "@/lib/format";
+import { PROGRESS_TRACKING_LABELS } from "@/lib/progress";
 import { ORDER_STATUS_META, PAYMENT_METHOD_LABELS } from "@/lib/status";
 import type { ReportData } from "@/server/services/report";
 
@@ -109,6 +110,7 @@ export const REPORT_SHEETS = [
   "Pendapatan bulanan",
   "Produk terlaris",
   "Pelanggan",
+  "Progres",
 ] as const;
 
 export async function buildReportWorkbook(data: ReportData): Promise<Buffer> {
@@ -236,6 +238,23 @@ export async function buildReportWorkbook(data: ReportData): Promise<Buffer> {
       { header: "Pesanan terakhir", kind: "datetime", value: (row) => row.lastOrderDate },
     ],
     data.customers,
+  );
+
+  // 7. Progres item harian/mingguan
+  addTableSheet(
+    workbook,
+    "Progres",
+    [
+      { header: "Kode pesanan", kind: "text", value: (row) => row.orderCode },
+      { header: "Akun", kind: "text", value: (row) => row.accountLabel },
+      { header: "Produk", kind: "text", value: (row) => row.productName },
+      { header: "Jenis", kind: "text", value: (row) => PROGRESS_TRACKING_LABELS[row.tracking] },
+      { header: "Target", kind: "integer", value: (row) => row.target },
+      { header: "Selesai", kind: "integer", value: (row) => row.done },
+      { header: "Terlewat", kind: "integer", value: (row) => row.missed },
+      { header: "Belum dicatat", kind: "integer", value: (row) => row.unlogged },
+    ],
+    data.progress,
   );
 
   return Buffer.from(await workbook.xlsx.writeBuffer());

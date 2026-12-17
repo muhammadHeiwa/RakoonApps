@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { formatWeekRange } from "./format";
 import {
+  currentWeekStart,
   buildCalendarMonths,
   daysBetweenInclusive,
   isLoggableDate,
   itemPeriod,
   lastLoggableDate,
+  isLoggableWeek,
   nextDetailStatus,
+  nextWeeklyDetailStatus,
+  trackedEndDate,
+  weeklySlots,
+  weekSlotIndex,
 } from "./progress";
 
 describe("rentang tanggal", () => {
@@ -58,5 +65,60 @@ describe("itemPeriod", () => {
     expect(itemPeriod("2026-12-05", null, 30)).toEqual({ startDate: "2026-12-05", endDate: "2027-01-03" });
     expect(itemPeriod("2026-12-05", "2026-12-06", 30)?.endDate).toBe("2026-12-06");
     expect(itemPeriod(null, null, 30)).toBeNull();
+  });
+});
+
+describe("progres mingguan", () => {
+  it("qty 4 -> 4 slot 7 hari berurutan, lintas bulan dan tahun", () => {
+    expect(weeklySlots("2026-12-18", 4)).toEqual([
+      { index: 1, startDate: "2026-12-18", endDate: "2026-12-24" },
+      { index: 2, startDate: "2026-12-25", endDate: "2026-12-31" },
+      { index: 3, startDate: "2027-01-01", endDate: "2027-01-07" },
+      { index: 4, startDate: "2027-01-08", endDate: "2027-01-14" },
+    ]);
+    expect(weeklySlots("2026-12-18", 0)).toEqual([]);
+  });
+
+  it("tanggal akhir per jenis pelacakan", () => {
+    expect(trackedEndDate("weekly", "2026-12-18", 4)).toBe("2027-01-14");
+    expect(trackedEndDate("daily", "2026-12-18", 7)).toBe("2026-12-24");
+    expect(trackedEndDate("none", "2026-12-18", 4)).toBeNull();
+    expect(trackedEndDate("weekly", null, 4)).toBeNull();
+  });
+
+  it("hanya tanggal awal slot yang valid, s/d hari ini", () => {
+    expect(weekSlotIndex("2026-12-18", 4, "2026-12-18")).toBe(1);
+    expect(weekSlotIndex("2026-12-18", 4, "2027-01-08")).toBe(4);
+    expect(weekSlotIndex("2026-12-18", 4, "2026-12-19")).toBeNull(); // bukan awal slot
+    expect(weekSlotIndex("2026-12-18", 4, "2027-01-15")).toBeNull(); // slot ke-5
+    expect(weekSlotIndex("2026-12-18", 4, "2026-12-11")).toBeNull(); // sebelum mulai
+    expect(isLoggableWeek("2026-12-25", "2026-12-18", 4, "2026-12-24")).toBe(false); // minggu belum mulai
+    expect(isLoggableWeek("2026-12-25", "2026-12-18", 4, "2026-12-25")).toBe(true);
+  });
+
+  it("status otomatis: selesai bila slot done = qty, terlewat tidak menyelesaikan", () => {
+    expect(nextWeeklyDetailStatus("queued", 0, 0, 4)).toBe("queued");
+    expect(nextWeeklyDetailStatus("queued", 1, 1, 4)).toBe("in_progress");
+    expect(nextWeeklyDetailStatus("in_progress", 3, 4, 4)).toBe("in_progress"); // 1 minggu terlewat
+    expect(nextWeeklyDetailStatus("in_progress", 4, 4, 4)).toBe("completed");
+    expect(nextWeeklyDetailStatus("completed", 3, 3, 4)).toBe("in_progress"); // log dihapus
+    expect(nextWeeklyDetailStatus("completed", 0, 0, 4)).toBe("in_progress");
+    expect(nextWeeklyDetailStatus("cancelled", 4, 4, 4)).toBe("cancelled");
+  });
+
+  it("label rentang minggu", () => {
+    expect(formatWeekRange("2026-12-18", "2026-12-24")).toBe("18–24 Dec");
+    expect(formatWeekRange("2026-11-27", "2026-12-03")).toBe("27 Nov – 3 Dec");
+    expect(formatWeekRange("2026-12-29", "2027-01-04")).toBe("29 Dec 2026 – 4 Jan 2027");
+  });
+});
+
+describe("currentWeekStart", () => {
+  it("mengembalikan awal minggu yang memuat hari ini", () => {
+    expect(currentWeekStart("2026-12-18", 3, "2026-12-17")).toBeNull();
+    expect(currentWeekStart("2026-12-18", 3, "2026-12-18")).toBe("2026-12-18");
+    expect(currentWeekStart("2026-12-18", 3, "2026-12-31")).toBe("2026-12-25");
+    expect(currentWeekStart("2026-12-18", 3, "2027-01-07")).toBe("2027-01-01");
+    expect(currentWeekStart("2026-12-18", 3, "2027-01-08")).toBeNull();
   });
 });

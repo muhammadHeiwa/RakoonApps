@@ -20,6 +20,7 @@ const SHEETS = [
   "Detail penjualan: satu baris per item berbayar (isi paket tidak ikut)",
   "Pendapatan harian & bulanan: berdasarkan tanggal bayar",
   "Produk terlaris dan Pelanggan",
+  "Progres: item harian & mingguan (target, selesai, terlewat, belum dicatat)",
 ];
 
 /** Form unduh laporan Excel (khusus owner). Form GET biasa: browser langsung mengunduh file. */

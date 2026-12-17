@@ -51,6 +51,7 @@ export default async function NewProductPage({
                 patchId: "",
                 productName: "",
                 serviceType: "one_time",
+                progressTracking: "none",
                 isManualPrice: false,
                 price: "",
                 minQty: "1",

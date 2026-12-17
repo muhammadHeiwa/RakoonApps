@@ -6,14 +6,22 @@ import { DetailStatusBadge, OrderStatusBadge } from "@/components/order-status-b
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateLabel, todayJakarta } from "@/lib/format";
-import { buildCalendarMonths, daysBetweenInclusive, itemPeriod, lastLoggableDate } from "@/lib/progress";
+import {
+  buildCalendarMonths,
+  daysBetweenInclusive,
+  itemPeriod,
+  lastLoggableDate,
+  trackedEndDate,
+  weeklySlots,
+} from "@/lib/progress";
 import { requireAdmin } from "@/server/auth/session";
 import { isDiscordConfigured } from "@/server/discord/client";
 import { getProgressItem } from "@/server/services/progress";
 import { ProgressBar } from "../progress-bar";
 import { ProgressCalendar } from "./progress-calendar";
+import { WeeklySlots } from "./weekly-slots";
 
-export const metadata: Metadata = { title: "Kalender progres" };
+export const metadata: Metadata = { title: "Progres item" };
 
 export default async function ProgressDetailPage({ params }: { params: Promise<{ detailId: string }> }) {
   await requireAdmin();
@@ -23,15 +31,29 @@ export default async function ProgressDetailPage({ params }: { params: Promise<{
   if (!item) notFound();
 
   const today = todayJakarta();
-  const period = itemPeriod(item.startDate, item.endDate, item.qty);
+  const weekly = item.progressTracking === "weekly";
+  const unit = weekly ? "minggu" : "hari";
+  const period = weekly
+    ? item.startDate
+      ? { startDate: item.startDate, endDate: item.endDate ?? trackedEndDate("weekly", item.startDate, item.qty)! }
+      : null
+    : itemPeriod(item.startDate, item.endDate, item.qty);
+  const slots = weekly && item.startDate ? weeklySlots(item.startDate, item.qty) : [];
   const done = item.logs.filter((log) => log.progressStatus === "done").length;
   const missed = item.logs.length - done;
-  const totalDays = period ? daysBetweenInclusive(period.startDate, period.endDate) : item.qty;
-  const lastLoggable = period ? lastLoggableDate(period.startDate, period.endDate, today) : null;
-  const unloggedSoFar =
-    period && lastLoggable
+  const total = weekly ? item.qty : period ? daysBetweenInclusive(period.startDate, period.endDate) : item.qty;
+  let unloggedSoFar = 0;
+  if (weekly) {
+    const started = slots.filter((slot) => slot.startDate <= today);
+    const logged = new Set(item.logs.map((log) => log.logDate));
+    unloggedSoFar = started.filter((slot) => !logged.has(slot.startDate)).length;
+  } else if (period) {
+    const lastLoggable = lastLoggableDate(period.startDate, period.endDate, today);
+    unloggedSoFar = lastLoggable
       ? daysBetweenInclusive(period.startDate, lastLoggable) - item.logs.filter((log) => log.logDate <= lastLoggable).length
       : 0;
+  }
+  const ticketOpen = item.discordTicketId !== null && item.ticketClosedAt === null && isDiscordConfigured();
 
   const blockedReason =
     item.orderStatus !== "in_progress"
@@ -65,11 +87,23 @@ export default async function ProgressDetailPage({ params }: { params: Promise<{
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <Card>
           <CardHeader>
-            <CardTitle>Kalender</CardTitle>
+            <CardTitle>{weekly ? "Daftar minggu" : "Kalender"}</CardTitle>
             {blockedReason ? <p className="text-sm text-muted-foreground">{blockedReason}</p> : null}
           </CardHeader>
           <CardContent>
-            {period ? (
+            {period && weekly ? (
+              <WeeklySlots
+                orderDetailId={item.orderDetailId}
+                productName={item.productName}
+                ticketOpen={ticketOpen}
+                slots={slots}
+                qty={item.qty}
+                startDate={period.startDate}
+                logs={item.logs}
+                today={today}
+                editable={blockedReason === null}
+              />
+            ) : period ? (
               <ProgressCalendar
                 orderDetailId={item.orderDetailId}
                 months={buildCalendarMonths(period.startDate, period.endDate)}
@@ -79,7 +113,7 @@ export default async function ProgressDetailPage({ params }: { params: Promise<{
                 today={today}
                 editable={blockedReason === null}
                 productName={item.productName}
-                ticketOpen={item.discordTicketId !== null && item.ticketClosedAt === null && isDiscordConfigured()}
+                ticketOpen={ticketOpen}
               />
             ) : (
               <p className="py-6 text-center text-sm text-muted-foreground">Periode belum ditentukan.</p>
@@ -92,27 +126,28 @@ export default async function ProgressDetailPage({ params }: { params: Promise<{
             <CardTitle>Ringkasan</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 text-sm">
-            <ProgressBar done={done} missed={missed} total={totalDays} />
+            <ProgressBar done={done} missed={missed} total={total} />
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
               <dt className="text-muted-foreground">Periode</dt>
               <dd>
                 {period ? `${formatDateLabel(period.startDate)} – ${formatDateLabel(period.endDate)}` : "-"}
               </dd>
               <dt className="text-muted-foreground">Target</dt>
-              <dd className="tabular-nums">{item.qty} hari</dd>
+              <dd className="tabular-nums">{item.qty} {unit}</dd>
               <dt className="text-muted-foreground">Selesai</dt>
-              <dd className="tabular-nums">{done} hari</dd>
+              <dd className="tabular-nums">{done} {unit}</dd>
               <dt className="text-muted-foreground">Terlewat</dt>
-              <dd className="tabular-nums">{missed} hari</dd>
+              <dd className="tabular-nums">{missed} {unit}</dd>
               <dt className="text-muted-foreground">Belum dicatat</dt>
               <dd className="tabular-nums">
-                {unloggedSoFar} hari
+                {unloggedSoFar} {unit}
                 <span className="text-muted-foreground"> (s/d hari ini)</span>
               </dd>
             </dl>
             <p className="text-xs text-muted-foreground">
-              Hari terlewat hanya dicatat; tanggal selesai tidak bergeser. Item otomatis menjadi Selesai setelah semua
-              hari di periode tercatat.
+              {weekly
+                ? "Satu log per minggu. Item otomatis menjadi Selesai setelah semua minggu ditandai Selesai; minggu terlewat tidak menyelesaikan item, ubah statusnya manual bila perlu."
+                : "Hari terlewat hanya dicatat; tanggal selesai tidak bergeser. Item otomatis menjadi Selesai setelah semua hari di periode tercatat."}
             </p>
           </CardContent>
         </Card>

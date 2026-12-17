@@ -38,6 +38,7 @@ import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PROGRESS_STATUSES,
+  PROGRESS_TRACKINGS,
   SERVICE_TYPES,
   UNITS,
 } from "@/lib/constants";
@@ -107,6 +108,8 @@ export const tbProduct = mysqlTable(
     sortOrder: smallint("sort_order", { unsigned: true }).notNull().default(0),
     serviceType: mysqlEnum("service_type", SERVICE_TYPES).notNull().default("one_time"),
     unit: mysqlEnum("unit", UNITS).notNull().default("item"),
+    /** Pencatatan progres item: none, harian (per hari), atau mingguan (per minggu). */
+    progressTracking: mysqlEnum("progress_tracking", PROGRESS_TRACKINGS).notNull().default("none"),
     price: decimal("price", { precision: 12, scale: 2 }),
     isManualPrice: tinyint("is_manual_price").notNull().default(0),
     minQty: smallint("min_qty", { unsigned: true }).notNull().default(1),
@@ -274,6 +277,12 @@ export const tbProgressLog = mysqlTable(
     logDate: date("log_date", { mode: "string" }).notNull(),
     progressStatus: mysqlEnum("progress_status", PROGRESS_STATUSES).notNull(),
     notes: varchar("notes", { length: 255 }),
+    /** Admin yang mencatat log ini dan kapan (audit). */
+    confirmedBy: int("confirmed_by", { unsigned: true }).references(() => tbAdmin.adminId, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    confirmedAt: datetime("confirmed_at", { mode: "string" }),
   },
   (table) => [unique("uq_progress_log").on(table.orderDetailId, table.logDate)],
 );
@@ -343,10 +352,12 @@ export const viewDurationProgress = mysqlView("view_duration_progress", {
   accountLabel: varchar("account_label", { length: 50 }).notNull(),
   orderDetailId: int("order_detail_id", { unsigned: true }).notNull(),
   productName: varchar("product_name", { length: 150 }).notNull(),
-  targetDays: smallint("target_days", { unsigned: true }).notNull(),
+  tracking: mysqlEnum("tracking", PROGRESS_TRACKINGS).notNull(),
+  /** Target = qty (jumlah hari untuk harian, jumlah minggu untuk mingguan). */
+  target: smallint("target", { unsigned: true }).notNull(),
   startDate: date("start_date", { mode: "string" }),
-  daysDone: decimal("days_done", { precision: 23, scale: 0 }),
-  daysMissed: decimal("days_missed", { precision: 23, scale: 0 }),
+  doneCount: decimal("done_count", { precision: 23, scale: 0 }),
+  missedCount: decimal("missed_count", { precision: 23, scale: 0 }),
 }).existing();
 
 export type Game = typeof tbGame.$inferSelect;

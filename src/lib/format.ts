@@ -81,6 +81,17 @@ export function formatMonthLabel(month: string): string {
   return format(toDate(`${month}-01`), "MMMM yyyy", { in: inJakarta });
 }
 
+/**
+ * Rentang satu minggu (slot progres mingguan): `18–24 Dec`, lintas bulan `29 Dec – 4 Jan`,
+ * lintas tahun `29 Dec 2026 – 4 Jan 2027`.
+ */
+export function formatWeekRange(startDate: string, endDate: string): string {
+  const day = (date: string, pattern: string) => format(toDate(date), pattern, { in: inJakarta });
+  if (startDate.slice(0, 4) !== endDate.slice(0, 4)) return `${day(startDate, "d MMM yyyy")} – ${day(endDate, "d MMM yyyy")}`;
+  if (startDate.slice(0, 7) !== endDate.slice(0, 7)) return `${day(startDate, "d MMM")} – ${day(endDate, "d MMM")}`;
+  return `${day(startDate, "d")}–${day(endDate, "d MMM")}`;
+}
+
 /** Label sumbu grafik (ringkas): tanggal `15 Dec`, bulan `Dec 26`. */
 export function formatAxisDay(date: string): string {
   return format(toDate(date), "d MMM", { in: inJakarta });

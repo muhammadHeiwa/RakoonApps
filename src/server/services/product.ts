@@ -8,7 +8,7 @@ import {
   type ReorderProductsInput,
 } from "@/lib/validation/master";
 import { db, type Tx } from "@/server/db";
-import { tbCategory, tbPackageItem, tbPatch, tbProduct } from "@/server/db/schema";
+import { tbCategory, tbOrderDetail, tbPackageItem, tbPatch, tbProduct, tbProgressLog } from "@/server/db/schema";
 import { ServiceError, toServiceError } from "./errors";
 
 /** Produk satu game, beserta kategori, patch, dan jumlah pemakaian. */
@@ -23,6 +23,7 @@ export async function listProducts(gameId: number) {
       productName: tbProduct.productName,
       sortOrder: tbProduct.sortOrder,
       serviceType: tbProduct.serviceType,
+      progressTracking: tbProduct.progressTracking,
       unit: tbProduct.unit,
       price: tbProduct.price,
       isManualPrice: tbProduct.isManualPrice,
@@ -107,7 +108,12 @@ export async function updateProduct(productId: number, input: ProductInput) {
   try {
     await db.transaction(async (tx) => {
       const [current] = await tx
-        .select({ serviceType: tbProduct.serviceType, categoryId: tbProduct.categoryId, gameId: tbCategory.gameId })
+        .select({
+          serviceType: tbProduct.serviceType,
+          progressTracking: tbProduct.progressTracking,
+          categoryId: tbProduct.categoryId,
+          gameId: tbCategory.gameId,
+        })
         .from(tbProduct)
         .innerJoin(tbCategory, eq(tbCategory.categoryId, tbProduct.categoryId))
         .where(eq(tbProduct.productId, productId))
@@ -132,6 +138,18 @@ export async function updateProduct(productId: number, input: ProductInput) {
           .where(eq(tbPackageItem.itemProductId, productId))
           .limit(1);
         if (usage) throw new ServiceError("Produk ini menjadi isi paket lain, jadi tidak bisa dijadikan paket.");
+      }
+      // Log progres lama ditafsirkan menurut jenis pelacakan produk (per hari / per minggu).
+      if (current.progressTracking !== data.progressTracking) {
+        const [logged] = await tx
+          .select({ id: tbProgressLog.progressId })
+          .from(tbProgressLog)
+          .innerJoin(tbOrderDetail, eq(tbOrderDetail.orderDetailId, tbProgressLog.orderDetailId))
+          .where(eq(tbOrderDetail.productId, productId))
+          .limit(1);
+        if (logged) {
+          throw new ServiceError("Pelacakan progres tidak bisa diubah karena produk ini sudah punya log progres di pesanan.");
+        }
       }
 
       const moved = current.categoryId !== data.categoryId;

@@ -22,7 +22,7 @@ File acuan: `database/db_toko_joki.sql` (12 tabel, 7 view, 1 trigger, contoh dat
 ## Tabel
 - `tb_game`, `tb_patch`: game dan versi patch (status aktif).
 - `tb_category`: pohon kategori (`parent_id`, `sort_order`).
-- `tb_product`: `service_type`, `unit`, `price`, `is_manual_price`, `min_qty`, `estimated_hours`, `patch_id` (NULL = tidak ikut rolling), `sort_order` (urutan tampil di dalam kategori).
+- `tb_product`: `service_type`, `unit`, `price`, `is_manual_price`, `min_qty`, `estimated_hours`, `patch_id` (NULL = tidak ikut rolling), `sort_order` (urutan tampil di dalam kategori), `progress_tracking` `none` / `daily` / `weekly` (default `none`).
 - `tb_package_item`: isi produk bertipe `package`.
 - `tb_admin`: `role` `owner` / `admin`, `password_hash` bcrypt.
 - `tb_customer`: `contact_type` (`whatsapp` / `email`) + `contact_value` UNIQUE `uq_customer_contact` (identitas pelanggan: WhatsApp 08xx 10–14 digit atau email huruf kecil). `discord_id` + `discord_username` hanya default (akun Discord terakhir dipakai), **tidak UNIQUE** (index biasa `idx_customer_discord`). `tiktok_username` opsional, tanpa `@`, huruf kecil, index biasa `idx_customer_tiktok`.
@@ -30,7 +30,7 @@ File acuan: `database/db_toko_joki.sql` (12 tabel, 7 view, 1 trigger, contoh dat
 - `tb_order_account`: akun game per order (`account_label`, `game_uid`, `game_server`, `discord_ticket_id`, `ticket_closed_at`).
 - `tb_order_detail`: salinan `product_name` & `unit_price`, `qty`, `subtotal` (kolom terhitung), `parent_detail_id` untuk isi paket, `detail_status`.
 - `tb_payment`: satu per order, `proof_path`, `proof_deleted_at`, `uploaded_by`.
-- `tb_progress_log`: `UNIQUE(order_detail_id, log_date)`, status `done` / `missed`.
+- `tb_progress_log`: `UNIQUE(order_detail_id, log_date)`, status `done` / `missed`. Item mingguan: satu baris per minggu, `log_date` = awal minggu. `confirmed_by` (FK `tb_admin`, `ON DELETE SET NULL`) + `confirmed_at` diisi setiap log disimpan; log lama sebelum migrasi 005 bernilai NULL.
 
 ## Trigger
 - `trg_payment_after_insert`: setelah `INSERT tb_payment`, order `pending_payment` menjadi `paid`. Aplikasi tidak perlu dan tidak boleh mengubah status ini secara manual saat upload bukti.
@@ -40,7 +40,7 @@ File acuan: `database/db_toko_joki.sql` (12 tabel, 7 view, 1 trigger, contoh dat
 - `view_order_check`: untuk cek pesanan publik (filter `order_code` + `contact_value`).
 - `view_ongoing_orders`: daftar kerja admin.
 - `view_monthly_revenue`, `view_best_selling_products`, `view_customer_summary`: dashboard & laporan.
-- `view_duration_progress`: rekap hari `done` / `missed` per item daily.
+- `view_duration_progress`: rekap `done_count` / `missed_count` per item dengan `progress_tracking IN ('daily','weekly')`, plus kolom `tracking` dan `target` (= qty).
 
 ## Query rutin
 - Rolling patch: `UPDATE tb_product SET tb_product.is_active = 0 WHERE tb_product.patch_id = ?`, lalu salin produk ke patch baru.

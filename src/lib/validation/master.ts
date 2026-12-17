@@ -3,7 +3,7 @@
  * Input form berbentuk string/boolean; output sudah bertipe siap simpan.
  */
 import { z } from "zod";
-import { SERVICE_TYPES, type ServiceType, type Unit } from "@/lib/constants";
+import { PROGRESS_TRACKINGS, SERVICE_TYPES, type ProgressTracking, type ServiceType, type Unit } from "@/lib/constants";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MONEY_RE = /^\d{1,10}(\.\d{1,2})?$/;
@@ -76,12 +76,25 @@ export const SERVICE_TYPE_LABELS: Record<ServiceType, string> = {
   package: "Paket",
 };
 
+/**
+ * Pelacakan progres yang boleh dipilih per tipe layanan; pilihan pertama = bawaan.
+ * Durasi selalu harian; paket tidak dilacak (isinya dilacak sendiri-sendiri);
+ * sekali jalan boleh mingguan (mis. Weekly Commission x4).
+ */
+export const TRACKING_OPTIONS: Record<ServiceType, ProgressTracking[]> = {
+  duration: ["daily"],
+  one_time: ["none", "weekly"],
+  package: ["none"],
+};
+
 export const productSchema = z
   .object({
     categoryId: id,
     patchId: optionalId,
     productName: requiredText("Nama produk", 150),
     serviceType: z.enum(SERVICE_TYPES),
+    /** Opsional: kosong = bawaan untuk tipe layanan (lihat TRACKING_OPTIONS). */
+    progressTracking: z.enum(PROGRESS_TRACKINGS).optional(),
     isManualPrice: z.boolean(),
     price: z.string().trim(),
     minQty: z.coerce
@@ -97,6 +110,13 @@ export const productSchema = z
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {
+    if (v.progressTracking && !TRACKING_OPTIONS[v.serviceType].includes(v.progressTracking)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["progressTracking"],
+        message: "Pelacakan progres ini tidak cocok dengan tipe layanan produk.",
+      });
+    }
     if (!v.isManualPrice) {
       if (v.price === "") {
         ctx.addIssue({ code: "custom", path: ["price"], message: "Harga wajib diisi (atau centang harga manual)." });
@@ -111,6 +131,7 @@ export const productSchema = z
     productName: v.productName,
     serviceType: v.serviceType,
     unit: unitForServiceType(v.serviceType),
+    progressTracking: v.progressTracking ?? TRACKING_OPTIONS[v.serviceType][0]!,
     isManualPrice: v.isManualPrice ? 1 : 0,
     price: v.isManualPrice ? null : v.price,
     minQty: v.minQty,

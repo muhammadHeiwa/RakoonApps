@@ -7,6 +7,7 @@ const make = (productId: number, productName: string, category: string, extra: P
   category,
   topCategory: category.split(" > ")[0]!,
   serviceType: "one_time",
+  progressTracking: "none",
   unit: "item",
   price: "10000.00",
   isManualPrice: false,

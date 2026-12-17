@@ -18,6 +18,7 @@ import { GAME_SERVERS } from "@/lib/status";
 import { createOrderSchema, type CreateOrderInput } from "@/lib/validation/order";
 import { createOrderAction, findCustomerAction } from "../actions";
 import { ProductPicker } from "@/components/catalog/product-picker";
+import { needsStartDate, startDateHint } from "@/lib/catalog";
 import { estimateSubtotal, unitLabel, type ProductOption } from "../product-select";
 
 type Game = { gameId: number; gameName: string };
@@ -362,12 +363,12 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
                       <Input id={`item-price-${index}`} inputMode="decimal" {...form.register(`items.${index}.unitPrice`)} />
                     </FormField>
                   ) : null}
-                  {product && product.serviceType !== "one_time" ? (
+                  {product && needsStartDate(product) ? (
                     <FormField
                       label="Tanggal mulai (opsional)"
                       htmlFor={`item-start-${index}`}
                       error={rowErrors?.startDate?.message}
-                      hint={product.serviceType === "package" ? "Dipakai untuk isi paket per hari." : undefined}
+                      hint={startDateHint(product)}
                       className="md:col-span-4"
                     >
                       <Input id={`item-start-${index}`} type="date" {...form.register(`items.${index}.startDate`)} />

@@ -55,6 +55,10 @@ const data: ReportData = {
       lastOrderDate: "2026-12-01 10:22:39",
     },
   ],
+  progress: [
+    { orderCode: "KRD20261201001ABCDE", accountLabel: "Akun utama", productName: "Daily", tracking: "daily", target: 7, done: 4, missed: 1, unlogged: 2 },
+    { orderCode: "KRD20261201001ABCDE", accountLabel: "Akun utama", productName: "Divergent Universe Mingguan", tracking: "weekly", target: 4, done: 1, missed: 0, unlogged: 3 },
+  ],
 };
 
 async function load() {
@@ -102,6 +106,18 @@ describe("buildReportWorkbook", () => {
     const daily = workbook.getWorksheet("Pendapatan harian")!;
     expect(daily.getRow(3).getCell(3).value).toBe(121000);
     expect(daily.getRow(2).getCell(3).value).toBe(0);
+  });
+
+  it("sheet Progres: jenis harian/mingguan dan angka bertipe angka", async () => {
+    const { workbook } = await load();
+    const progress = workbook.getWorksheet("Progres")!;
+    expect(headersOf(progress)).toEqual([
+      "Kode pesanan", "Akun", "Produk", "Jenis", "Target", "Selesai", "Terlewat", "Belum dicatat",
+    ]);
+    expect(progress.getRow(2).getCell(4).value).toBe("Harian");
+    expect(progress.getRow(3).getCell(4).value).toBe("Mingguan");
+    expect(progress.getRow(3).getCell(8).type).toBe(ExcelJS.ValueType.Number);
+    expect(progress.getRow(3).getCell(8).value).toBe(3);
   });
 
   it("tanggal sebagai tanggal Excel asli", async () => {

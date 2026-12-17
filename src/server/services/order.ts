@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, like, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { formatDateTimeData } from "@/lib/format";
+import { trackedEndDate } from "@/lib/progress";
 import { canTransition, isFinalStatus, type DetailStatus, type OrderStatus } from "@/lib/status";
 import {
   accountSchema,
@@ -34,7 +35,6 @@ import { ER_DUP_ENTRY, mysqlErrno, ServiceError, toServiceError } from "./errors
 import { generateOrderCode } from "./order-code";
 import { countProgressLogs } from "./progress";
 import {
-  durationEndDate,
   ItemRuleError,
   planOrderItem,
   type ItemRequest,
@@ -55,6 +55,7 @@ async function loadProductContext(tx: Tx, gameId: number, productIds: number[]) 
       productId: viewActivePricelist.productId,
       productName: viewActivePricelist.productName,
       serviceType: viewActivePricelist.serviceType,
+      progressTracking: tbProduct.progressTracking,
       unit: viewActivePricelist.unit,
       price: viewActivePricelist.price,
       isManualPrice: viewActivePricelist.isManualPrice,
@@ -76,6 +77,7 @@ async function loadProductContext(tx: Tx, gameId: number, productIds: number[]) 
             itemProductId: tbPackageItem.itemProductId,
             productName: tbProduct.productName,
             serviceType: tbProduct.serviceType,
+            progressTracking: tbProduct.progressTracking,
             qty: tbPackageItem.qty,
           })
           .from(tbPackageItem)
@@ -318,6 +320,7 @@ export async function getOrderDetail(orderId: number) {
         endDate: tbOrderDetail.endDate,
         detailStatus: tbOrderDetail.detailStatus,
         serviceType: tbProduct.serviceType,
+        progressTracking: tbProduct.progressTracking,
         unit: tbProduct.unit,
       })
       .from(tbOrderDetail)
@@ -486,7 +489,7 @@ export async function removeOrderItem(orderDetailId: number) {
   });
 }
 
-/** Ubah status item dan/atau tanggal mulai (tanggal selesai produk per hari dihitung ulang). */
+/** Ubah status item dan/atau tanggal mulai (tanggal selesai item harian/mingguan dihitung ulang). */
 export async function updateOrderItem(
   orderDetailId: number,
   input: { detailStatus: DetailStatus; startDate: string | null },
@@ -499,7 +502,7 @@ export async function updateOrderItem(
         orderId: tbOrderDetail.orderId,
         qty: tbOrderDetail.qty,
         startDate: tbOrderDetail.startDate,
-        serviceType: tbProduct.serviceType,
+        progressTracking: tbProduct.progressTracking,
       })
       .from(tbOrderDetail)
       .innerJoin(tbProduct, eq(tbProduct.productId, tbOrderDetail.productId))
@@ -514,7 +517,7 @@ export async function updateOrderItem(
     }
     await tx
       .update(tbOrderDetail)
-      .set({ detailStatus, startDate, endDate: durationEndDate(detail.serviceType, startDate, detail.qty) })
+      .set({ detailStatus, startDate, endDate: trackedEndDate(detail.progressTracking, startDate, detail.qty) })
       .where(eq(tbOrderDetail.orderDetailId, orderDetailId));
     return detail.orderId;
   });

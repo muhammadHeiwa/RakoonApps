@@ -65,6 +65,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ pr
                 patchId: product.patchId ? String(product.patchId) : "",
                 productName: product.productName,
                 serviceType: product.serviceType,
+                progressTracking: product.progressTracking,
                 isManualPrice: product.isManualPrice === 1,
                 price: trimDecimal(product.price),
                 minQty: String(product.minQty),

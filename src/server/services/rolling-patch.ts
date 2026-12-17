@@ -104,6 +104,7 @@ export async function executeRolling(input: RollingPatchInput): Promise<RollingR
           sortOrder: product.sortOrder, // produk patch baru menempati posisi yang sama
           serviceType: product.serviceType,
           unit: product.unit,
+          progressTracking: product.progressTracking,
           price: isManual ? null : override.price,
           isManualPrice: product.isManualPrice,
           minQty: product.minQty,

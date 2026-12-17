@@ -35,6 +35,7 @@ export async function getCatalog(gameId: number): Promise<CatalogProduct[]> {
         isManualPrice: viewActivePricelist.isManualPrice,
         minQty: viewActivePricelist.minQty,
         patch: viewActivePricelist.patch,
+        progressTracking: tbProduct.progressTracking,
         categoryId: tbProduct.categoryId,
         sortOrder: tbProduct.sortOrder,
       })
@@ -84,6 +85,7 @@ export async function getCatalog(gameId: number): Promise<CatalogProduct[]> {
         productId: row.productId,
         productName: row.productName,
         serviceType: row.serviceType,
+        progressTracking: row.progressTracking,
         unit: row.unit,
         price: row.price,
         minQty: row.minQty,

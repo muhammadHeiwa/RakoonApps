@@ -11,7 +11,14 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { SERVICE_TYPES } from "@/lib/constants";
 import { handleActionResult } from "@/lib/form-result";
-import { productSchema, SERVICE_TYPE_LABELS, unitForServiceType, type ProductInput } from "@/lib/validation/master";
+import { PROGRESS_TRACKING_LABELS } from "@/lib/progress";
+import {
+  productSchema,
+  SERVICE_TYPE_LABELS,
+  TRACKING_OPTIONS,
+  unitForServiceType,
+  type ProductInput,
+} from "@/lib/validation/master";
 import { createProductAction, updateProductAction } from "./actions";
 
 export type CategoryOption = { categoryId: number; categoryName: string; depth: number; effectiveActive: boolean };
@@ -30,7 +37,11 @@ export function ProductForm({ gameId, categories, patches, productId, defaultVal
   const router = useRouter();
   const form = useForm({ resolver: zodResolver(productSchema), defaultValues });
   const { errors, isSubmitting, isDirty } = form.formState;
-  const [serviceType, isManualPrice] = useWatch({ control: form.control, name: ["serviceType", "isManualPrice"] });
+  const [serviceType, isManualPrice, progressTracking] = useWatch({
+    control: form.control,
+    name: ["serviceType", "isManualPrice", "progressTracking"],
+  });
+  const trackingOptions = TRACKING_OPTIONS[serviceType];
   const unitLabel = unitForServiceType(serviceType) === "day" ? "hari" : "item";
 
   const onSubmit = form.handleSubmit(async () => {
@@ -96,7 +107,17 @@ export function ProductForm({ gameId, categories, patches, productId, defaultVal
         error={errors.serviceType?.message}
         hint={`Satuan: per ${unitLabel}.`}
       >
-        <NativeSelect id="serviceType" {...form.register("serviceType")}>
+        <NativeSelect
+          id="serviceType"
+          {...form.register("serviceType", {
+            // Pelacakan progres ikut menyesuaikan pilihan yang sah untuk tipe layanan baru.
+            onChange: (event) => {
+              const options = TRACKING_OPTIONS[event.target.value as keyof typeof TRACKING_OPTIONS];
+              const current = form.getValues("progressTracking");
+              if (!current || !options.includes(current)) form.setValue("progressTracking", options[0], { shouldDirty: true });
+            },
+          })}
+        >
           {SERVICE_TYPES.map((type) => (
             <option key={type} value={type}>
               {SERVICE_TYPE_LABELS[type]}
@@ -112,6 +133,30 @@ export function ProductForm({ gameId, categories, patches, productId, defaultVal
         hint={serviceType === "duration" ? "Mis. daily minimal 7 hari." : undefined}
       >
         <Input id="minQty" type="number" min={1} inputMode="numeric" aria-invalid={!!errors.minQty} {...form.register("minQty")} />
+      </FormField>
+
+      <FormField
+        label="Pelacakan progres"
+        htmlFor="progressTracking"
+        error={errors.progressTracking?.message}
+        hint={
+          progressTracking === "weekly"
+            ? "Satu konfirmasi per minggu; qty = jumlah minggu."
+            : progressTracking === "daily"
+              ? "Satu catatan per hari (kalender)."
+              : serviceType === "package"
+                ? "Isi paket dilacak sesuai produknya masing-masing."
+                : "Hanya status item."
+        }
+        className="md:col-span-2"
+      >
+        <NativeSelect id="progressTracking" className="max-w-60" disabled={trackingOptions.length === 1} {...form.register("progressTracking")}>
+          {trackingOptions.map((tracking) => (
+            <option key={tracking} value={tracking}>
+              {PROGRESS_TRACKING_LABELS[tracking]}
+            </option>
+          ))}
+        </NativeSelect>
       </FormField>
 
       <div className="flex flex-col gap-3 rounded-control border border-border p-3 md:col-span-2">

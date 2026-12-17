@@ -21,6 +21,7 @@ import { handleActionResult } from "@/lib/form-result";
 import { addOrderItemSchema, type AddOrderItemInput } from "@/lib/validation/order";
 import { addItemAction } from "../actions";
 import { ProductPicker } from "@/components/catalog/product-picker";
+import { needsStartDate, startDateHint } from "@/lib/catalog";
 import { estimateSubtotal, unitLabel, type ProductOption } from "../product-select";
 
 type Props = {
@@ -101,8 +102,8 @@ export function AddItemDialog({ orderId, orderAccountId, accountLabel, products 
                 <Input id="add-price" inputMode="decimal" {...form.register("unitPrice")} />
               </FormField>
             ) : null}
-            {product && product.serviceType !== "one_time" ? (
-              <FormField label="Tanggal mulai (opsional)" htmlFor="add-start" error={errors.startDate?.message}>
+            {product && needsStartDate(product) ? (
+              <FormField label="Tanggal mulai (opsional)" htmlFor="add-start" error={errors.startDate?.message} hint={startDateHint(product)}>
                 <Input id="add-start" type="date" {...form.register("startDate")} />
               </FormField>
             ) : null}

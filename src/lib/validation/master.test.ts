@@ -28,7 +28,15 @@ describe("productSchema", () => {
       estimatedHours: null,
       description: null,
       isActive: 1,
+      progressTracking: "none",
     });
+  });
+
+  it("pelacakan progres sesuai tipe layanan", () => {
+    expect(productSchema.parse({ ...baseProduct, serviceType: "duration", minQty: "7" }).progressTracking).toBe("daily");
+    expect(productSchema.parse({ ...baseProduct, progressTracking: "weekly" }).progressTracking).toBe("weekly");
+    expect(productSchema.safeParse({ ...baseProduct, progressTracking: "daily" }).success).toBe(false);
+    expect(productSchema.safeParse({ ...baseProduct, serviceType: "package", progressTracking: "weekly" }).success).toBe(false);
   });
 
   it("duration selalu per hari", () => {

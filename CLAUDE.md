@@ -24,6 +24,7 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 - `unit`: `item` atau `day`. Untuk `day`, `qty` = jumlah hari. "Daily" dan "Daily + Weekly Quest" adalah dua produk dengan harga per hari berbeda.
 - `is_manual_price = 1` (joki build): `price` NULL, admin mengisi `unit_price` saat order.
 - `min_qty`: contoh daily minimal 7 hari.
+- `progress_tracking` (`none` / `daily` / `weekly`), dipilih di form produk "Pelacakan progres": `duration` selalu `daily`, `one_time` boleh `none` atau `weekly` (mis. Weekly Commission, qty = jumlah minggu), `package` selalu `none` (isi paketnya mengikuti produk masing-masing). Tidak bisa diubah setelah produk punya log progres.
 - **Rolling patch**: produk dengan `patch_id` dinonaktifkan saat patch berganti, lalu disalin menjadi produk baru untuk patch baru. Produk dengan `patch_id` NULL tidak tersentuh.
 - **Urutan tampil**: kategori memakai `tb_category.sort_order`, produk di dalam kategori memakai `tb_product.sort_order` (kecil lebih dulu, seri menurut nama). Diatur admin/owner di Master data (drag & drop native, tanpa dependensi). Produk baru atau yang pindah kategori ditaruh paling bawah; rolling patch menyalin urutan.
 - Belum ada diskon/promo.
@@ -57,7 +58,10 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 - File bukti dihapus cron setelah **40 hari** (`proof_path` = NULL, `proof_deleted_at` diisi). Record pembayaran tetap disimpan.
 
 ### Log progres
-- Untuk produk `duration`: satu baris per item per tanggal, status `done` / `missed`, plus catatan.
+- Item dengan `progress_tracking` `daily` atau `weekly` (termasuk isi paket) wajib punya tanggal mulai.
+- **Harian**: satu baris `tb_progress_log` per item per tanggal, status `done` / `missed`, plus catatan. Item otomatis Selesai bila semua hari di periode tercatat (`done` + `missed`).
+- **Mingguan**: slot = qty, minggu ke-n mulai `start_date + 7 × (n − 1)` (= `log_date`), `end_date = start_date + 7 × qty − 1`. Slot bisa dicatat setelah minggunya dimulai. Item otomatis Selesai bila slot `done` = qty; ada slot tercatat tapi belum lengkap → Dikerjakan. Minggu terlewat tidak menyelesaikan item.
+- Setiap log menyimpan admin pencatat (`confirmed_by`) dan waktunya (`confirmed_at`). Admin tetap bisa mengubah status item manual.
 
 ### Kredensial akun game
 - **Tidak pernah disimpan di database atau log.** Diberikan pelanggan di tiket Discord. Yang boleh disimpan: label akun, UID, server, `discord_ticket_id`.
@@ -86,13 +90,13 @@ database/db_toko_joki.sql
 Prioritas pertama:
 1. Admin – Master data: game & patch, kategori (pohon), produk, isi paket, rolling patch.
 2. Admin – Input order & pembayaran: pelanggan (cari via nomor WhatsApp / email), banyak akun per order, item (harga manual, qty hari, paket dipecah), total, estimasi, upload bukti.
-3. Admin – Log progres: kalender per item `duration`.
+3. Admin – Log progres: kalender per item harian, daftar slot per item mingguan.
 4. Publik – Pricelist dari `view_active_pricelist` + kalkulator simulasi harga (hanya di browser).
 5. Publik – Cek pesanan dengan kode order + nomor WhatsApp / email (keduanya harus cocok), dengan rate limit.
 
 Menyusul: dashboard owner (grafik harian/bulanan, pesanan terbaru, produk terlaris), tiket Discord, cron retensi bukti, laporan tugas kuliah.
 
-Laporan Excel (owner): `/admin/laporan` → Route Handler `/api/reports/xlsx` (cek session + role owner sendiri, karena `/api` tidak dijaga `proxy.ts`). Filter rentang tanggal pesan (bawaan bulan berjalan, maks. 366 hari) + status (bawaan semua kecuali `cancelled`). Sheet: Ringkasan, Transaksi, Detail penjualan (tanpa baris isi paket), Pendapatan harian, Pendapatan bulanan (keduanya per tanggal bayar, order batal tidak dihitung, filter status tidak berlaku), Produk terlaris, Pelanggan. Uang berupa angka `"Rp"#,##0`, tanggal berupa tanggal Excel asli (jam dinding Asia/Jakarta). **Jangan masukkan** `notes`, `proof_path`, `discord_ticket_id`, `password_hash`, atau isi pesan Discord.
+Laporan Excel (owner): `/admin/laporan` → Route Handler `/api/reports/xlsx` (cek session + role owner sendiri, karena `/api` tidak dijaga `proxy.ts`). Filter rentang tanggal pesan (bawaan bulan berjalan, maks. 366 hari) + status (bawaan semua kecuali `cancelled`). Sheet: Ringkasan, Transaksi, Detail penjualan (tanpa baris isi paket), Pendapatan harian, Pendapatan bulanan (keduanya per tanggal bayar, order batal tidak dihitung, filter status tidak berlaku), Produk terlaris, Pelanggan, Progres (item harian/mingguan termasuk isi paket, item batal tidak ikut: target = qty, selesai, terlewat, belum dicatat). Uang berupa angka `"Rp"#,##0`, tanggal berupa tanggal Excel asli (jam dinding Asia/Jakarta). **Jangan masukkan** `notes`, `proof_path`, `discord_ticket_id`, `password_hash`, atau isi pesan Discord.
 
 ## Format
 - Zona waktu **Asia/Jakarta** di semua tempat.

@@ -1,22 +1,11 @@
 "use client";
 
 import { CheckIcon, XIcon } from "lucide-react";
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
-import { FormField } from "@/components/form-field";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import type { ActionResult } from "@/lib/action-result";
+import { useState } from "react";
 import { formatDateLabel } from "@/lib/format";
-import { TICKET_MESSAGE_MAX } from "@/lib/validation/ticket";
 import { isLoggableDate, PROGRESS_STATUS_META, type CalendarMonth, type ProgressStatus } from "@/lib/progress";
 import { cn } from "@/lib/utils";
-import { deleteProgressLogAction, saveProgressLogAction } from "../actions";
-
-type Log = { logDate: string; progressStatus: ProgressStatus; notes: string | null };
+import { confirmedLabel, LogDialog, type Log } from "./log-dialog";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
@@ -116,6 +105,7 @@ export function ProgressCalendar({
               .map((log) => (
                 <li key={log.logDate}>
                   <span className="text-muted-foreground">{formatDateLabel(log.logDate)}:</span> {log.notes}
+                  {confirmedLabel(log) ? <span className="text-xs text-muted-foreground"> · {confirmedLabel(log)}</span> : null}
                 </li>
               ))}
           </ul>
@@ -128,7 +118,8 @@ export function ProgressCalendar({
           orderDetailId={orderDetailId}
           productName={productName}
           ticketOpen={ticketOpen}
-          date={selected}
+          logDate={selected}
+          slotLabel={formatDateLabel(selected)}
           log={byDate.get(selected)}
           onClose={() => setSelected(null)}
         />
@@ -153,143 +144,5 @@ function Legend() {
         <span className="size-3 rounded-sm ring-2 ring-primary" /> Hari ini
       </span>
     </div>
-  );
-}
-
-/** Teks awal pesan Discord; admin bebas mengubahnya sebelum dikirim. */
-const defaultTicketText = (productName: string, date: string, status: ProgressStatus, notes: string) =>
-  `Progres ${productName} - ${formatDateLabel(date)}: ${PROGRESS_STATUS_META[status].label}${notes.trim() ? ` (${notes.trim()})` : ""}`;
-
-function LogDialog({
-  orderDetailId,
-  productName,
-  ticketOpen,
-  date,
-  log,
-  onClose,
-}: {
-  orderDetailId: number;
-  productName: string;
-  ticketOpen: boolean;
-  date: string;
-  log: Log | undefined;
-  onClose: () => void;
-}) {
-  const [status, setStatus] = useState<ProgressStatus>(log?.progressStatus ?? "done");
-  const [notes, setNotes] = useState(log?.notes ?? "");
-  const [sendTicket, setSendTicket] = useState(false);
-  const [ticketText, setTicketText] = useState("");
-  const [pending, startTransition] = useTransition();
-
-  const run = (action: () => Promise<ActionResult<{ warning?: string }>>) =>
-    startTransition(async () => {
-      const result = await action();
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      if (result.data?.warning) toast.warning(result.message);
-      else toast.success(result.message ?? "Tersimpan.");
-      onClose();
-    });
-
-  const save = () =>
-    run(() =>
-      saveProgressLogAction(
-        orderDetailId,
-        { logDate: date, progressStatus: status, notes },
-        sendTicket ? { message: ticketText, mention: true } : undefined,
-      ),
-    );
-
-  return (
-    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Log {formatDateLabel(date)}</DialogTitle>
-          <DialogDescription>Jangan menulis password atau data login akun di catatan.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <fieldset className="grid grid-cols-2 gap-2">
-            <legend className="sr-only">Status</legend>
-            {(["done", "missed"] as const).map((value) => (
-              <Button
-                key={value}
-                type="button"
-                variant={status === value ? "default" : "outline"}
-                aria-pressed={status === value}
-                onClick={() => setStatus(value)}
-              >
-                {value === "done" ? <CheckIcon /> : <XIcon />}
-                {PROGRESS_STATUS_META[value].label}
-              </Button>
-            ))}
-          </fieldset>
-          <FormField label="Catatan (opsional)" htmlFor="progress-notes" hint={`${notes.length}/255`}>
-            <Textarea
-              id="progress-notes"
-              value={notes}
-              maxLength={255}
-              rows={3}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Mis. akun sedang dipakai pelanggan"
-            />
-          </FormField>
-          {ticketOpen ? (
-            <div className="flex flex-col gap-2 rounded-control border border-border p-3">
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="progress-send-ticket"
-                  checked={sendTicket}
-                  onChange={(e) => {
-                    setSendTicket(e.target.checked);
-                    if (e.target.checked && !ticketText) setTicketText(defaultTicketText(productName, date, status, notes));
-                  }}
-                />
-                <Label htmlFor="progress-send-ticket" className="font-normal">
-                  Kirim juga ke tiket Discord (mention pelanggan)
-                </Label>
-              </div>
-              {sendTicket ? (
-                <Textarea
-                  aria-label="Pesan untuk tiket Discord"
-                  value={ticketText}
-                  maxLength={TICKET_MESSAGE_MAX}
-                  rows={3}
-                  onChange={(e) => setTicketText(e.target.value)}
-                />
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-        <DialogFooter className="sm:justify-between">
-          {log ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-destructive"
-              disabled={pending}
-              onClick={() => run(() => deleteProgressLogAction(orderDetailId, date))}
-            >
-              Hapus log
-            </Button>
-          ) : (
-            <span />
-          )}
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button type="button" variant="outline" onClick={onClose}>
-              Batal
-            </Button>
-            <Button
-              type="button"
-              disabled={pending || (sendTicket && ticketText.trim() === "")}
-              onClick={save}
-            >
-              {pending ? "Menyimpan..." : "Simpan"}
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

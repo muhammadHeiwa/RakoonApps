@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, CalendarDaysIcon, ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, CalendarDaysIcon, ExternalLinkIcon, ListChecksIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { needsStartDate } from "@/lib/catalog";
 import { CONTACT_TYPE_LABEL } from "@/lib/contact";
 import { formatDateLabel, formatDateTimeLabel, formatRupiah } from "@/lib/format";
 import { isFinalStatus, PAYMENT_METHOD_LABELS } from "@/lib/status";
@@ -266,7 +267,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
 }
 
 function ItemRow({ line, final, removable, isChild = false }: { line: Detail; final: boolean; removable: boolean; isChild?: boolean }) {
-  const unit = line.unit === "day" ? "hari" : "item";
+  const unit = line.unit === "day" ? "hari" : line.progressTracking === "weekly" ? "minggu" : "item";
   return (
     <TableRow className={isChild ? "text-muted-foreground" : undefined}>
       <TableCell className={isChild ? "pl-8" : "font-medium"}>
@@ -287,10 +288,16 @@ function ItemRow({ line, final, removable, isChild = false }: { line: Detail; fi
       </TableCell>
       <TableCell>
         <div className="flex justify-end gap-1">
-          {line.serviceType === "duration" && line.startDate ? (
-            <Button asChild variant="ghost" size="icon-sm" aria-label={`Log progres ${line.productName}`} title="Log progres">
+          {line.progressTracking !== "none" && line.startDate ? (
+            <Button
+              asChild
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Log progres ${line.productName}`}
+              title={line.progressTracking === "weekly" ? "Progres mingguan" : "Log progres harian"}
+            >
               <Link href={`/admin/progress/${line.orderDetailId}`}>
-                <CalendarDaysIcon />
+                {line.progressTracking === "weekly" ? <ListChecksIcon /> : <CalendarDaysIcon />}
               </Link>
             </Button>
           ) : null}
@@ -300,7 +307,7 @@ function ItemRow({ line, final, removable, isChild = false }: { line: Detail; fi
               productName={line.productName}
               detailStatus={line.detailStatus}
               startDate={line.startDate}
-              showStartDate={line.serviceType !== "one_time"}
+              showStartDate={needsStartDate(line)}
             />
           ) : null}
           {removable ? (

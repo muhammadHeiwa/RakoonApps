@@ -19,8 +19,10 @@ function revalidateProgress(orderDetailId: number, orderId: number) {
   revalidatePath(`/admin/orders/${orderId}`);
 }
 
-const statusNote = (status: DetailStatus) =>
-  status === "completed" ? ` Semua hari sudah dicatat, item menjadi ${DETAIL_STATUS_META.completed.label}.` : "";
+const statusNote = (status: DetailStatus, tracking: "daily" | "weekly" | "none") =>
+  status === "completed"
+    ? ` ${tracking === "weekly" ? "Semua minggu selesai" : "Semua hari sudah dicatat"}, item menjadi ${DETAIL_STATUS_META.completed.label}.`
+    : "";
 
 /**
  * Simpan log; bila `discord` diisi, kirim juga pesan tulisan admin ke tiket akun item.
@@ -31,12 +33,12 @@ export async function saveProgressLogAction(
   input: ProgressLogInput,
   discord?: TicketMessageInput,
 ): Promise<ActionResult<{ detailStatus: DetailStatus; warning?: string }>> {
-  return adminAction<{ detailStatus: DetailStatus; warning?: string }>(async () => {
+  return adminAction<{ detailStatus: DetailStatus; warning?: string }>(async (admin) => {
     const id = idSchema.parse(orderDetailId);
     const ticketMessage = discord ? ticketMessageSchema.parse(discord) : null; // validasi dulu sebelum menyimpan
-    const result = await saveProgressLog(id, input);
+    const result = await saveProgressLog(id, input, admin.adminId);
     revalidateProgress(id, result.orderId);
-    const message = `Log tersimpan.${statusNote(result.detailStatus)}`;
+    const message = `Log tersimpan.${statusNote(result.detailStatus, result.tracking)}`;
 
     if (!ticketMessage) return { ok: true, message, data: { detailStatus: result.detailStatus } };
     try {

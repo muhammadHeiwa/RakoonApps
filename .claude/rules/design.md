@@ -67,6 +67,7 @@ Aturan:
 - **Publik (mobile-first)**: header (logo + nama, menu Pricelist / Cek pesanan, toggle tema). Pricelist: chip filter kategori, kartu produk dalam grid `auto-fill minmax(240px, 1fr)`, panel simulasi di samping (desktop) atau di bawah/sheet (mobile). Kontainer maks 1200px.
 - **Admin (desktop-first)**: sidebar kiri 240–260px (logo, Dashboard [owner], Laporan [owner], Pesanan, Input order, Master data: Produk & kategori, Game & patch, Pelanggan, Admin) dan konten di kanan. Tetap bisa dipakai di tablet/HP: sidebar jadi drawer, tabel bisa digeser horizontal.
 - **Laporan** (`/admin/laporan`, owner): kartu filter (dua input tanggal, checkbox status, tombol utama "Unduh Excel" dengan ikon unduh) + kartu "Isi file". Form GET biasa ke `/api/reports/xlsx`, tanpa JavaScript tambahan.
+- **Log progres** (`/admin/progress`): kartu item menampilkan jenis (Harian/Mingguan). Item harian memakai kalender (ikon `CalendarDays`); item mingguan memakai daftar slot "Minggu 1 (18–24 Dec)" (ikon `ListChecks`) dengan badge Selesai/Terlewat, catatan, "Dicatat oleh … ", dan tombol Catat/Ubah yang membuka dialog log yang sama (opsi "Kirim juga ke tiket Discord"). Form produk punya pilihan "Pelacakan progres: Tidak ada / Harian / Mingguan".
 - **Master data > Pelanggan**: tabel hanya-baca (nama → link ke daftar pesanan pelanggan, kontak + label WhatsApp/Email, TikTok `@username`, Discord utama, jumlah pesanan, total belanja, pesanan terakhir) dengan kotak cari dan paginasi seperti daftar Pesanan.
 
 ## Referensi layar

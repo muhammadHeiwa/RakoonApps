@@ -3,7 +3,7 @@
  * Dipakai bersama oleh pricelist publik dan pemilih produk di input order admin.
  * Aman dipakai di client dan server.
  */
-import type { ServiceType, Unit } from "./constants";
+import type { ProgressTracking, ServiceType, Unit } from "./constants";
 import { formatRupiah } from "./format";
 
 export type PackageContentItem = { productName: string; qty: number; unit: Unit };
@@ -16,6 +16,8 @@ export type CatalogProduct = {
   /** Kategori teratas, untuk chip filter. */
   topCategory: string;
   serviceType: ServiceType;
+  /** Pelacakan progres (harian/mingguan butuh tanggal mulai saat order). */
+  progressTracking: ProgressTracking;
   unit: Unit;
   /** DECIMAL dari DB ("3000.00"); null bila harga manual. */
   price: string | null;
@@ -84,3 +86,15 @@ export function groupCatalog(products: CatalogProduct[]): CatalogSection[] {
 }
 
 export const topCategoriesOf = (products: CatalogProduct[]) => [...new Set(products.map((p) => p.topCategory))];
+
+/** Tanggal mulai dipakai oleh produk yang dilacak progresnya (harian/mingguan) dan oleh paket (untuk isinya). */
+export function needsStartDate(product: Pick<CatalogProduct, "serviceType" | "progressTracking">): boolean {
+  return product.serviceType === "package" || product.progressTracking !== "none";
+}
+
+/** Keterangan field tanggal mulai di form order. */
+export function startDateHint(product: Pick<CatalogProduct, "serviceType" | "progressTracking">): string | undefined {
+  if (product.serviceType === "package") return "Dipakai untuk isi paket harian/mingguan.";
+  if (product.progressTracking === "weekly") return "Minggu 1 dimulai tanggal ini; qty = jumlah minggu.";
+  return undefined;
+}

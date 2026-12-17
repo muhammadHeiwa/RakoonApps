@@ -3,13 +3,14 @@
  * Aturan: nama & harga disalin dari produk; harga manual diisi admin; qty >= min_qty;
  * paket qty 1 dan dipecah menjadi 1 baris paket (berisi harga) + baris anak (harga 0).
  */
-import { addDaysToDateString } from "@/lib/format";
-import type { ServiceType, Unit } from "@/lib/constants";
+import { isTracked, trackedEndDate } from "@/lib/progress";
+import type { ProgressTracking, ServiceType, Unit } from "@/lib/constants";
 
 export type OrderableProduct = {
   productId: number;
   productName: string;
   serviceType: ServiceType;
+  progressTracking: ProgressTracking;
   unit: Unit;
   price: string | null;
   isManualPrice: number;
@@ -21,6 +22,7 @@ export type PackageContent = {
   itemProductId: number;
   productName: string;
   serviceType: ServiceType;
+  progressTracking: ProgressTracking;
   qty: number;
 };
 
@@ -43,11 +45,6 @@ export type DetailLine = {
 export type PlannedItem = { line: DetailLine; children: DetailLine[] };
 
 export class ItemRuleError extends Error {}
-
-/** Tanggal selesai produk per hari: mulai + qty - 1. */
-export function durationEndDate(serviceType: ServiceType, startDate: string | null, qty: number): string | null {
-  return serviceType === "duration" && startDate ? addDaysToDateString(startDate, qty - 1) : null;
-}
 
 export function planOrderItem(
   item: ItemRequest,
@@ -79,14 +76,15 @@ export function planOrderItem(
         endDate: null,
       },
       children: contents.map((c) => {
-        const startDate = c.serviceType === "duration" ? item.startDate : null;
+        // Isi paket yang dilacak (harian/mingguan) mulai bersamaan dengan paketnya.
+        const startDate = isTracked(c.progressTracking) ? item.startDate : null;
         return {
           productId: c.itemProductId,
           productName: c.productName,
           unitPrice: "0",
           qty: c.qty,
           startDate,
-          endDate: durationEndDate(c.serviceType, startDate, c.qty),
+          endDate: trackedEndDate(c.progressTracking, startDate, c.qty),
         };
       }),
     };
@@ -103,7 +101,7 @@ export function planOrderItem(
       unitPrice,
       qty: item.qty,
       startDate: item.startDate,
-      endDate: durationEndDate(product.serviceType, item.startDate, item.qty),
+      endDate: trackedEndDate(product.progressTracking, item.startDate, item.qty),
     },
     children: [],
   };

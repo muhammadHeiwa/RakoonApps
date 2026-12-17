@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { buildCategoryTree, flattenTree } from "@/lib/category-tree";
-import type { ContactType } from "@/lib/constants";
+import type { ContactType, ProgressTracking } from "@/lib/constants";
 import { datesBetween, monthsBetween } from "@/lib/report";
 import { toCents } from "@/lib/simulator";
 import type { OrderStatus, PaymentMethod } from "@/lib/status";
@@ -24,6 +24,7 @@ import {
  * - Pendapatan = pembayaran per TANGGAL BAYAR dalam rentang, order dibatalkan tidak dihitung
  *   (filter status tidak berlaku di sini).
  * - Detail penjualan & terlaris hanya baris yang dibeli langsung (isi paket berharga 0 tidak ikut).
+ * - Progres: item harian/mingguan (termasuk isi paket) dari pesanan sesuai filter, item dibatalkan tidak ikut.
  * Kolom yang TIDAK pernah diambil: notes, proof_path, discord_ticket_id, password_hash.
  */
 
@@ -71,6 +72,19 @@ export type ReportCustomer = {
   lastOrderDate: string;
 };
 
+export type ReportProgress = {
+  orderCode: string;
+  accountLabel: string;
+  productName: string;
+  tracking: Exclude<ProgressTracking, "none">;
+  /** Target = qty (jumlah hari / minggu). */
+  target: number;
+  done: number;
+  missed: number;
+  /** target − selesai − terlewat, minimal 0. */
+  unlogged: number;
+};
+
 export type ReportSummary = {
   totalOrders: number;
   paidOrders: number;
@@ -89,11 +103,17 @@ export type ReportData = {
   monthlyRevenue: RevenuePoint[];
   bestSellers: BestSeller[];
   customers: ReportCustomer[];
+  progress: ReportProgress[];
 };
 
 const accountCount = sql<number>`(SELECT COUNT(*) FROM tb_order_account WHERE tb_order_account.order_id = tb_order.order_id)`.mapWith(
   Number,
 );
+
+const progressCount = (status: "done" | "missed") =>
+  sql<number>`(SELECT COUNT(*) FROM tb_progress_log WHERE tb_progress_log.order_detail_id = tb_order_detail.order_detail_id AND tb_progress_log.progress_status = ${status})`.mapWith(
+    Number,
+  );
 
 /** Jalur kategori lengkap per category_id, mis. "Endgame > Memory of Chaos". */
 async function categoryPaths() {
@@ -131,7 +151,7 @@ export async function getReportData(input: ReportFilterInput): Promise<ReportDat
     inArray(tbOrder.orderStatus, filter.statuses),
   );
 
-  const [transactions, detailRows, paymentRows, paths] = await Promise.all([
+  const [transactions, detailRows, paymentRows, paths, progressRows] = await Promise.all([
     db
       .select({
         orderId: tbOrder.orderId,
@@ -180,7 +200,40 @@ export async function getReportData(input: ReportFilterInput): Promise<ReportDat
       .innerJoin(tbOrder, eq(tbOrder.orderId, tbPayment.orderId))
       .where(and(gte(tbPayment.paymentDate, start), lte(tbPayment.paymentDate, end), ne(tbOrder.orderStatus, "cancelled"))),
     categoryPaths(),
+    db
+      .select({
+        orderCode: tbOrder.orderCode,
+        accountLabel: tbOrderAccount.accountLabel,
+        productName: tbOrderDetail.productName,
+        tracking: tbProduct.progressTracking,
+        qty: tbOrderDetail.qty,
+        done: progressCount("done"),
+        missed: progressCount("missed"),
+      })
+      .from(tbOrderDetail)
+      .innerJoin(tbOrder, eq(tbOrder.orderId, tbOrderDetail.orderId))
+      .innerJoin(tbOrderAccount, eq(tbOrderAccount.orderAccountId, tbOrderDetail.orderAccountId))
+      .innerJoin(tbProduct, eq(tbProduct.productId, tbOrderDetail.productId))
+      .where(
+        and(
+          orderInFilter,
+          inArray(tbProduct.progressTracking, ["daily", "weekly"]),
+          ne(tbOrderDetail.detailStatus, "cancelled"),
+        ),
+      )
+      .orderBy(asc(tbOrder.orderDate), asc(tbOrder.orderId), asc(tbOrderDetail.orderDetailId)),
   ]);
+
+  const progress: ReportProgress[] = progressRows.map((row) => ({
+    orderCode: row.orderCode,
+    accountLabel: row.accountLabel,
+    productName: row.productName,
+    tracking: row.tracking === "weekly" ? "weekly" : "daily",
+    target: row.qty,
+    done: row.done,
+    missed: row.missed,
+    unlogged: Math.max(0, row.qty - row.done - row.missed),
+  }));
 
   const details: ReportDetail[] = detailRows.map((row) => ({
     orderCode: row.orderCode,
@@ -263,5 +316,6 @@ export async function getReportData(input: ReportFilterInput): Promise<ReportDat
     monthlyRevenue,
     bestSellers,
     customers,
+    progress,
   };
 }

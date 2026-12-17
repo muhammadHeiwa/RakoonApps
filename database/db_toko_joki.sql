@@ -54,6 +54,7 @@ CREATE TABLE tb_product (
     sort_order      SMALLINT UNSIGNED NOT NULL DEFAULT 0, -- display order within its category (pricelist)
     service_type    ENUM('one_time','duration','package') NOT NULL DEFAULT 'one_time',
     unit            ENUM('item','day') NOT NULL DEFAULT 'item',
+    progress_tracking ENUM('none','daily','weekly') NOT NULL DEFAULT 'none', -- progress log: none, per day, or per week
     price           DECIMAL(12,2) NULL,                 -- per unit; NULL when is_manual_price = 1
     is_manual_price TINYINT(1)    NOT NULL DEFAULT 0,   -- 1 = admin sets the price per order (character build)
     min_qty         SMALLINT UNSIGNED NOT NULL DEFAULT 1, -- e.g. daily requires at least 7 days
@@ -204,14 +205,19 @@ BEGIN
 END//
 DELIMITER ;
 
--- Daily log for products with service_type 'duration' (daily)
+-- Progress log for products with progress_tracking 'daily' (one row per day)
+-- or 'weekly' (one row per week; log_date = first day of that week = start_date + 7 x (n-1))
 CREATE TABLE tb_progress_log (
     progress_id     INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     order_detail_id INT UNSIGNED NOT NULL,
     log_date        DATE         NOT NULL,
     progress_status ENUM('done','missed') NOT NULL,
     notes           VARCHAR(255) NULL,
+    confirmed_by    INT UNSIGNED NULL,                  -- admin_id who recorded this log
+    confirmed_at    DATETIME     NULL,
     CONSTRAINT uq_progress_log UNIQUE (order_detail_id, log_date),
+    CONSTRAINT fk_progress_log_admin FOREIGN KEY (confirmed_by) REFERENCES tb_admin (admin_id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
     CONSTRAINT fk_progress_log_detail FOREIGN KEY (order_detail_id) REFERENCES tb_order_detail (order_detail_id)
         ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB;
@@ -322,24 +328,25 @@ LEFT JOIN tb_order ON tb_customer.customer_id = tb_order.customer_id
      AND tb_order.order_status <> 'cancelled'
 GROUP BY tb_customer.customer_id, tb_customer.customer_name;
 
--- Duration (daily) progress: days done vs days missed
+-- Daily/weekly progress: slots done vs missed (target = qty days or weeks)
 CREATE VIEW view_duration_progress AS
 SELECT tb_order.order_code,
        tb_order_account.account_label,
        tb_order_detail.order_detail_id,
        tb_order_detail.product_name,
-       tb_order_detail.qty AS target_days,
+       tb_product.progress_tracking AS tracking,
+       tb_order_detail.qty AS target,
        tb_order_detail.start_date,
-       SUM(CASE WHEN tb_progress_log.progress_status = 'done' THEN 1 ELSE 0 END) AS days_done,
-       SUM(CASE WHEN tb_progress_log.progress_status = 'missed' THEN 1 ELSE 0 END) AS days_missed
+       SUM(CASE WHEN tb_progress_log.progress_status = 'done' THEN 1 ELSE 0 END) AS done_count,
+       SUM(CASE WHEN tb_progress_log.progress_status = 'missed' THEN 1 ELSE 0 END) AS missed_count
 FROM tb_order_detail
 JOIN tb_product ON tb_order_detail.product_id = tb_product.product_id
 JOIN tb_order ON tb_order_detail.order_id = tb_order.order_id
 JOIN tb_order_account ON tb_order_detail.order_account_id = tb_order_account.order_account_id
 LEFT JOIN tb_progress_log ON tb_order_detail.order_detail_id = tb_progress_log.order_detail_id
-WHERE tb_product.service_type = 'duration'
+WHERE tb_product.progress_tracking IN ('daily','weekly')
 GROUP BY tb_order.order_code, tb_order_account.account_label, tb_order_detail.order_detail_id,
-         tb_order_detail.product_name, tb_order_detail.qty, tb_order_detail.start_date;
+         tb_order_detail.product_name, tb_product.progress_tracking, tb_order_detail.qty, tb_order_detail.start_date;
 
 -- =====================================================================
 --  5. SAMPLE DATA
@@ -365,7 +372,8 @@ INSERT INTO tb_category (category_id, game_id, parent_id, category_name, sort_or
 (11, 1, 9,   'Non-Limited', 2),
 (12, 1, NULL, 'Daily', 4),
 (13, 1, NULL, 'Build', 5),
-(14, 1, NULL, 'Paket Patch', 6);
+(14, 1, NULL, 'Paket Patch', 6),
+(15, 1, NULL, 'Weekly Commission', 7);
 
 INSERT INTO tb_product (product_id, category_id, patch_id, product_name, service_type, unit, price, is_manual_price, min_qty, estimated_hours, is_active) VALUES
 (1,  2,  NULL, 'Planet A - Area 1',          'one_time', 'item', 10000,  0, 1, 2,    1),
@@ -382,7 +390,12 @@ INSERT INTO tb_product (product_id, category_id, patch_id, product_name, service
 (12, 12, NULL, 'Daily',                      'duration', 'day',  3000,   0, 7, 0.5,  1),
 (13, 12, NULL, 'Daily + Weekly Quest',       'duration', 'day',  4000,   0, 7, 0.75, 1),
 (14, 13, NULL, 'Joki Build Karakter',        'one_time', 'item', NULL,   1, 1, NULL, 1),
-(15, 14, 2,    'Paket Full Patch 4.8',       'package',  'item', 350000, 0, 1, NULL, 1);
+(15, 14, 2,    'Paket Full Patch 4.8',       'package',  'item', 350000, 0, 1, NULL, 1),
+(16, 15, NULL, 'Divergent Universe Mingguan', 'one_time', 'item', 15000,  0, 1, 1,    1);
+
+-- Progress tracking: per-day products are logged daily, Weekly Commission weekly
+UPDATE tb_product SET tb_product.progress_tracking = 'daily' WHERE tb_product.unit = 'day';
+UPDATE tb_product SET tb_product.progress_tracking = 'weekly' WHERE tb_product.product_id = 16;
 
 -- Initial display order: 1..n per category by product name
 UPDATE tb_product
@@ -449,11 +462,11 @@ INSERT INTO tb_payment (order_id, payment_method, amount, proof_path, payment_da
 -- Admin starts working on them (manual status change)
 UPDATE tb_order SET tb_order.order_status = 'in_progress' WHERE tb_order.order_id IN (1, 3);
 
-INSERT INTO tb_progress_log (order_detail_id, log_date, progress_status, notes) VALUES
-(3, '2026-12-05', 'done',   NULL),
-(3, '2026-12-06', 'done',   NULL),
-(3, '2026-12-07', 'missed', 'Akun sedang dipakai pelanggan'),
-(3, '2026-12-08', 'done',   NULL);
+INSERT INTO tb_progress_log (order_detail_id, log_date, progress_status, notes, confirmed_by, confirmed_at) VALUES
+(3, '2026-12-05', 'done',   NULL, 2, '2026-12-05 21:00:00'),
+(3, '2026-12-06', 'done',   NULL, 2, '2026-12-06 21:00:00'),
+(3, '2026-12-07', 'missed', 'Akun sedang dipakai pelanggan', 2, '2026-12-07 21:00:00'),
+(3, '2026-12-08', 'done',   NULL, 2, '2026-12-08 21:00:00');
 
 -- =====================================================================
 --  6. USAGE EXAMPLES
