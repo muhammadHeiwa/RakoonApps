@@ -89,6 +89,8 @@ DISCORD_BOT_TOKEN=
 DISCORD_GUILD_ID=
 DISCORD_TICKET_CATEGORY_ID=
 DISCORD_ADMIN_ROLE_ID=
+DISCORD_APPLICATION_ID=
+DISCORD_PUBLIC_KEY=
 DOMAIN_URL=https://toko.example.com
 PROOF_STORAGE_DIR=/var/lib/rakoonapps/proofs
 APP_TIMEZONE=Asia/Jakarta
@@ -134,6 +136,22 @@ pm2 save
 ```
 
 **Jika ada migrasi baru** di `database/migrations/`, backup lalu jalankan sebagai root **sebelum** deploy. `init-production.sql` sudah memuat semua migrasi yang ada saat file itu dibuat, jadi catat nomor migrasi terakhir ketika server dibuat dan jalankan hanya migrasi sesudahnya.
+
+### Slash command Discord
+
+Endpoint `https://toko.example.com/api/discord/interactions` sudah ikut aplikasi; tidak perlu proses bot.
+
+1. Developer Portal > aplikasi bot > **General Information**: salin *Application ID* dan *Public Key* ke `shared/.env` (`DISCORD_APPLICATION_ID`, `DISCORD_PUBLIC_KEY`), lalu `pm2 restart rakoonapps --update-env`.
+2. Pastikan bot diundang dengan scope **`bot` + `applications.commands`** (OAuth2 > URL Generator). Bot lama yang diundang hanya dengan `bot` perlu diundang ulang dengan URL baru; izin channel tidak berubah.
+3. Isi **Interactions Endpoint URL** dengan `https://toko.example.com/api/discord/interactions`, lalu **Save**. Discord langsung mengirim PING dan permintaan bertanda tangan salah; penyimpanan hanya berhasil bila aplikasi membalas PONG dan menolak yang salah (401). Gagal disimpan = cek `DISCORD_PUBLIC_KEY`, aplikasi sudah di-restart, dan HTTPS aktif.
+4. Daftarkan command dari **laptop** (folder proyek, `.env` berisi `DISCORD_BOT_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_GUILD_ID` yang sama dengan produksi):
+
+   ```bash
+   node --env-file=.env scripts/register-commands.mjs
+   ```
+
+   Ulangi hanya bila nama/opsi command di `src/server/discord/commands.ts` berubah. Daftar kategori `/pricelist` memakai autocomplete, jadi tidak perlu daftar ulang saat kategori berubah.
+5. Uji di server Discord: `/cek-pesanan` dengan kode milik sendiri dan milik orang lain, `/pricelist` (pilih kategori dari autocomplete), `/progres` di dalam dan di luar channel tiket. Log ringkas tiap command: `pm2 logs rakoonapps | grep discord_interaction`.
 
 ## 6. Cron dan backup
 

@@ -5,7 +5,7 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 ## Aturan detail (dimuat otomatis sesuai file yang dikerjakan)
 - `.claude/rules/design.md`: brand RakoonApps, warna, tipografi, layout (file UI)
 - `.claude/rules/database.md`: skema, konvensi SQL, view, trigger (file DB & services)
-- `.claude/rules/discord.md`: integrasi tiket Discord
+- `.claude/rules/discord.md`: integrasi tiket Discord + slash command (`/cek-pesanan`, `/pricelist`, `/progres`) lewat Interactions Endpoint `/api/discord/interactions`
 - `.claude/rules/dependencies.md`: **daftar paket terlarang** dan kebijakan dependensi
 - `.claude/rules/deploy.md`: VPS, CI, cron
 
@@ -123,6 +123,8 @@ DISCORD_BOT_TOKEN=
 DISCORD_GUILD_ID=
 DISCORD_TICKET_CATEGORY_ID=
 DISCORD_ADMIN_ROLE_ID=
+DISCORD_APPLICATION_ID=
+DISCORD_PUBLIC_KEY=
 PROOF_STORAGE_DIR=./storage/proofs
 APP_TIMEZONE=Asia/Jakarta
 ```
