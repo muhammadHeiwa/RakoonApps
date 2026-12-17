@@ -24,7 +24,7 @@ export default async function NewProductPage({
   if (!game) redirect("/admin/master/products");
 
   const [categories, patches] = await Promise.all([listCategories(game.gameId), listPatchOptions(game.gameId)]);
-  const options = flattenTree(buildCategoryTree(categories));
+  const options = flattenTree(buildCategoryTree(categories.filter((c) => !c.archivedAt)));
   const defaultCategory = options.find((c) => c.categoryId === Number(params.category));
   const activePatch = patches.find((p) => p.isActive === 1);
 

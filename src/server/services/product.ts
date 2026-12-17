@@ -1,5 +1,6 @@
 import "server-only";
 import { asc, desc, eq, sql } from "drizzle-orm";
+import { formatDateTimeData } from "@/lib/format";
 import {
   productSchema,
   reorderProductsSchema,
@@ -30,6 +31,7 @@ export async function listProducts(gameId: number) {
       minQty: tbProduct.minQty,
       estimatedHours: tbProduct.estimatedHours,
       isActive: tbProduct.isActive,
+      archivedAt: tbProduct.archivedAt,
       updatedAt: tbProduct.updatedAt,
       packageItemCount: sql<number>`(SELECT COUNT(*) FROM tb_package_item WHERE tb_package_item.package_id = ${tbProduct.productId})`.mapWith(
         Number,
@@ -69,14 +71,20 @@ async function nextSortOrder(tx: Tx, categoryId: number): Promise<number> {
   return (row?.max ?? 0) + 1;
 }
 
-/** Validasi relasi: kategori ada, patch (bila diisi) dari game yang sama. Mengembalikan gameId. */
-async function assertRelations(tx: Tx, data: ProductData): Promise<number> {
+/**
+ * Validasi relasi: kategori ada dan tidak diarsip (kecuali kategori produk saat ini, `keepCategoryId`),
+ * patch (bila diisi) dari game yang sama. Mengembalikan gameId.
+ */
+async function assertRelations(tx: Tx, data: ProductData, keepCategoryId: number | null = null): Promise<number> {
   const [category] = await tx
-    .select({ gameId: tbCategory.gameId })
+    .select({ gameId: tbCategory.gameId, archivedAt: tbCategory.archivedAt })
     .from(tbCategory)
     .where(eq(tbCategory.categoryId, data.categoryId))
     .limit(1);
   if (!category) throw new ServiceError("Kategori tidak ditemukan.");
+  if (category.archivedAt && data.categoryId !== keepCategoryId) {
+    throw new ServiceError("Kategori ini sudah diarsip. Pilih kategori lain.");
+  }
   if (data.patchId !== null) {
     const [patch] = await tx
       .select({ gameId: tbPatch.gameId })
@@ -112,6 +120,7 @@ export async function updateProduct(productId: number, input: ProductInput) {
           serviceType: tbProduct.serviceType,
           progressTracking: tbProduct.progressTracking,
           categoryId: tbProduct.categoryId,
+          archivedAt: tbProduct.archivedAt,
           gameId: tbCategory.gameId,
         })
         .from(tbProduct)
@@ -119,8 +128,11 @@ export async function updateProduct(productId: number, input: ProductInput) {
         .where(eq(tbProduct.productId, productId))
         .for("update");
       if (!current) throw new ServiceError("Produk tidak ditemukan.");
+      if (current.archivedAt && data.isActive === 1) {
+        throw new ServiceError("Produk ini diarsip. Pulihkan dulu sebelum diaktifkan.");
+      }
 
-      const gameId = await assertRelations(tx, data);
+      const gameId = await assertRelations(tx, data, current.categoryId);
       if (gameId !== current.gameId) throw new ServiceError("Produk tidak bisa dipindah ke game lain.");
 
       if (current.serviceType === "package" && data.serviceType !== "package") {
@@ -163,12 +175,50 @@ export async function updateProduct(productId: number, input: ProductInput) {
   }
 }
 
+async function getProductForUpdate(tx: Tx, productId: number) {
+  const [row] = await tx
+    .select({
+      isActive: tbProduct.isActive,
+      archivedAt: tbProduct.archivedAt,
+      categoryArchivedAt: tbCategory.archivedAt,
+    })
+    .from(tbProduct)
+    .innerJoin(tbCategory, eq(tbCategory.categoryId, tbProduct.categoryId))
+    .where(eq(tbProduct.productId, productId))
+    .for("update");
+  if (!row) throw new ServiceError("Produk tidak ditemukan.");
+  return row;
+}
+
 export async function setProductActive(productId: number, active: boolean) {
-  const [result] = await db
-    .update(tbProduct)
-    .set({ isActive: active ? 1 : 0 })
-    .where(eq(tbProduct.productId, productId));
-  if (result.affectedRows === 0) throw new ServiceError("Produk tidak ditemukan.");
+  await db.transaction(async (tx) => {
+    const product = await getProductForUpdate(tx, productId);
+    if (active && product.archivedAt) throw new ServiceError("Produk ini diarsip. Pulihkan dulu sebelum diaktifkan.");
+    await tx.update(tbProduct).set({ isActive: active ? 1 : 0 }).where(eq(tbProduct.productId, productId));
+  });
+}
+
+/** Arsipkan produk NONAKTIF (biasanya yang sudah pernah dipesan sehingga tidak bisa dihapus). */
+export async function archiveProduct(productId: number) {
+  await db.transaction(async (tx) => {
+    const product = await getProductForUpdate(tx, productId);
+    if (product.archivedAt) throw new ServiceError("Produk ini sudah diarsip.");
+    if (product.isActive) throw new ServiceError("Nonaktifkan produk dulu sebelum diarsip.");
+    await tx
+      .update(tbProduct)
+      .set({ archivedAt: formatDateTimeData(new Date()) })
+      .where(eq(tbProduct.productId, productId));
+  });
+}
+
+/** Pulihkan produk dari arsip (tetap nonaktif). Kategorinya harus tidak diarsip. */
+export async function restoreProduct(productId: number) {
+  await db.transaction(async (tx) => {
+    const product = await getProductForUpdate(tx, productId);
+    if (!product.archivedAt) throw new ServiceError("Produk ini tidak diarsip.");
+    if (product.categoryArchivedAt) throw new ServiceError("Kategorinya juga diarsip. Pulihkan kategorinya dulu.");
+    await tx.update(tbProduct).set({ archivedAt: null }).where(eq(tbProduct.productId, productId));
+  });
 }
 
 /** Hapus hanya jika belum pernah dipesan dan bukan isi paket lain (isi paketnya sendiri ikut terhapus). */
@@ -178,7 +228,7 @@ export async function deleteProduct(productId: number) {
     if (result.affectedRows === 0) throw new ServiceError("Produk tidak ditemukan.");
   } catch (err) {
     throw toServiceError(err, {
-      referenced: "Produk sudah pernah dipesan atau menjadi isi paket. Nonaktifkan saja.",
+      referenced: "Produk sudah pernah dipesan atau menjadi isi paket. Nonaktifkan lalu arsipkan saja.",
     });
   }
 }

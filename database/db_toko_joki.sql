@@ -40,6 +40,7 @@ CREATE TABLE tb_category (
     category_name VARCHAR(100) NOT NULL,
     sort_order    SMALLINT     NOT NULL DEFAULT 0,      -- display order on the pricelist
     is_active     TINYINT(1)   NOT NULL DEFAULT 1,
+    archived_at   DATETIME     NULL,                    -- archived (hidden in master data); NULL = not archived
     CONSTRAINT fk_category_game FOREIGN KEY (game_id) REFERENCES tb_game (game_id)
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_category_parent FOREIGN KEY (parent_id) REFERENCES tb_category (category_id)
@@ -61,6 +62,7 @@ CREATE TABLE tb_product (
     estimated_hours DECIMAL(6,2)  NULL,                 -- estimated work time per unit
     description     TEXT          NULL,
     is_active       TINYINT(1)    NOT NULL DEFAULT 1,
+    archived_at     DATETIME      NULL,                 -- archived (hidden in master data); NULL = not archived
     created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT chk_product_price CHECK (is_manual_price = 1 OR price IS NOT NULL),

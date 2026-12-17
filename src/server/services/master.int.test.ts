@@ -6,12 +6,30 @@ import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { tbPackageItem, tbPatch, tbProduct, viewActivePricelist } from "@/server/db/schema";
-import { createCategory, deleteCategory, listCategories, moveCategory, updateCategory } from "./category";
+import {
+  archiveCategory,
+  createCategory,
+  deleteCategory,
+  listCategories,
+  moveCategory,
+  restoreCategory,
+  setCategoryActive,
+  updateCategory,
+} from "./category";
 import { createGame, deleteGame } from "./game";
 import { listPackageItemCandidates, removePackageItem, upsertPackageItem } from "./package";
 import { activatePatch, createPatch, deletePatch, listPatches } from "./patch";
 import { getCatalog } from "./pricelist";
-import { createProduct, deleteProduct, reorderProducts, updateProduct } from "./product";
+import {
+  archiveProduct,
+  createProduct,
+  deleteProduct,
+  reorderProducts,
+  restoreProduct,
+  setProductActive,
+  updateProduct,
+} from "./product";
+import { createOrder } from "./order";
 import { executeRolling, previewRolling } from "./rolling-patch";
 
 afterAll(async () => {
@@ -73,7 +91,8 @@ describe("kategori", () => {
     const roots = (await listCategories(gameId)).filter((c) => c.parentId === null);
     expect(roots.sort((a, b) => a.sortOrder - b.sortOrder).map((c) => c.categoryName)).toEqual(["Root 2", "Root"]);
 
-    await expect(deleteCategory(child)).rejects.toThrow("sub-kategori");
+    await expect(deleteCategory(child)).rejects.toThrow("Nonaktifkan kategori dulu");
+    await setCategoryActive(grandchild, false);
     await deleteCategory(grandchild);
   });
 });
@@ -117,7 +136,7 @@ describe("produk & paket", () => {
   });
 
   it("produk yang sudah dipesan tidak bisa dihapus", async () => {
-    await expect(deleteProduct(5)).rejects.toThrow("Nonaktifkan saja");
+    await expect(deleteProduct(5)).rejects.toThrow("arsipkan saja");
   });
 });
 
@@ -212,5 +231,100 @@ describe("rolling patch HSR 4.8 -> 4.9", () => {
     const patches = new Set(pricelist.map((r) => r.patch).filter(Boolean));
     expect([...patches]).toEqual(["4.9"]);
     expect(pricelist.some((r) => r.productName === "MOC 4.9 Starward")).toBe(true);
+  });
+});
+
+describe("hapus berantai & arsip kategori", () => {
+  const productIds = async (ids: number[]) =>
+    (await db.select({ id: tbProduct.productId }).from(tbProduct).where(inArray(tbProduct.productId, ids))).map((r) => r.id);
+
+  it("kategori nonaktif tanpa transaksi terhapus bersama sub-kategori, produk, dan isi paketnya", async () => {
+    const gameId = await createGame({ gameCode: "DEL", gameName: "Game Hapus" });
+    const root = await createCategory(gameId, { categoryName: "Lama", parentId: "" });
+    const child = await createCategory(gameId, { categoryName: "Sub", parentId: String(root) });
+    const grandchild = await createCategory(gameId, { categoryName: "Sub Sub", parentId: String(child) });
+    const item = await createProduct(product(grandchild, { productName: "Isi" }));
+    const pkg = await createProduct(product(root, { productName: "Paket Lama", serviceType: "package", price: "5000" }));
+    await upsertPackageItem(pkg, { itemProductId: String(item), qty: "1" });
+
+    await expect(deleteCategory(root)).rejects.toThrow("Nonaktifkan kategori dulu");
+    await setCategoryActive(root, false);
+    expect(await deleteCategory(root)).toEqual({ categories: 3, products: 2 });
+
+    expect((await listCategories(gameId)).length).toBe(0);
+    expect(await productIds([item, pkg])).toEqual([]);
+    expect(await db.select().from(tbPackageItem).where(eq(tbPackageItem.packageId, pkg))).toEqual([]);
+  });
+
+  it("ditolak bila produknya menjadi isi paket di luar cabang", async () => {
+    const gameId = await createGame({ gameCode: "DLP", gameName: "Game Paket Luar" });
+    const oldCat = await createCategory(gameId, { categoryName: "Lama", parentId: "" });
+    const otherCat = await createCategory(gameId, { categoryName: "Lain", parentId: "" });
+    const item = await createProduct(product(oldCat, { productName: "Isi Lama" }));
+    const pkg = await createProduct(product(otherCat, { productName: "Paket Lain", serviceType: "package", price: "5000" }));
+    await upsertPackageItem(pkg, { itemProductId: String(item), qty: "1" });
+
+    await setCategoryActive(oldCat, false);
+    await expect(deleteCategory(oldCat)).rejects.toThrow("Paket Lain");
+    expect(await productIds([item])).toEqual([item]); // transaksi dibatalkan, tidak ada yang terhapus
+  });
+
+  it("kategori dengan transaksi: tolak hapus, arsipkan, kunci aktivasi, lalu pulihkan", async () => {
+    const gameId = await createGame({ gameCode: "ARS", gameName: "Game Arsip" });
+    const root = await createCategory(gameId, { categoryName: "Event Lama", parentId: "" });
+    const child = await createCategory(gameId, { categoryName: "Minggu 1", parentId: String(root) });
+    const sold = await createProduct(product(child, { productName: "Event Terjual" }));
+    const unsold = await createProduct(product(root, { productName: "Event Sepi" }));
+    await createOrder(2, {
+      gameId: String(gameId),
+      customer: { contact: "0899 7777 1111", customerName: "Pelanggan Arsip" },
+      discordUserId: "",
+      discordUsername: "",
+      setDiscordAsDefault: true,
+      estimatedCompletion: "",
+      notes: "",
+      accounts: [{ key: "a", accountLabel: "Akun 1", gameUid: "", gameServer: "" }],
+      items: [{ accountKey: "a", productId: String(sold), qty: "1", unitPrice: "", startDate: "" }],
+    });
+
+    await expect(archiveCategory(root)).rejects.toThrow("Nonaktifkan kategori dulu");
+    await setCategoryActive(root, false);
+    await expect(deleteCategory(root)).rejects.toThrow("Event Terjual");
+    await expect(deleteCategory(root)).rejects.toThrow("Arsipkan saja");
+
+    expect(await archiveCategory(root)).toEqual({ categories: 2, products: 2 });
+    const archived = await listCategories(gameId);
+    expect(archived.every((c) => c.archivedAt !== null)).toBe(true);
+    expect(archived.find((c) => c.categoryId === child)?.orderedProductCount).toBe(1);
+
+    await expect(setCategoryActive(root, true)).rejects.toThrow("Pulihkan dulu");
+    await expect(setProductActive(unsold, true)).rejects.toThrow("Pulihkan dulu");
+    await expect(createProduct(product(child, { productName: "Baru" }))).rejects.toThrow("diarsip");
+    await expect(createCategory(gameId, { categoryName: "Baru", parentId: String(root) })).rejects.toThrow("diarsip");
+    await expect(restoreCategory(child)).rejects.toThrow("induknya");
+    await expect(restoreProduct(sold)).rejects.toThrow("kategorinya");
+
+    await restoreCategory(root);
+    const restored = await listCategories(gameId);
+    expect(restored.every((c) => c.archivedAt === null)).toBe(true);
+    expect(restored.find((c) => c.categoryId === root)?.isActive).toBe(0); // tetap nonaktif
+    const rows = await db.select().from(tbProduct).where(inArray(tbProduct.productId, [sold, unsold]));
+    expect(rows.every((r) => r.archivedAt === null)).toBe(true);
+  });
+
+  it("arsip per produk: hanya produk nonaktif; pemulihan membuka aktivasi lagi", async () => {
+    const gameId = await createGame({ gameCode: "ARP", gameName: "Game Arsip Produk" });
+    const cat = await createCategory(gameId, { categoryName: "Kat", parentId: "" });
+    const id = await createProduct(product(cat, { productName: "Produk Lama" }));
+
+    await expect(archiveProduct(id)).rejects.toThrow("Nonaktifkan produk dulu");
+    await setProductActive(id, false);
+    await archiveProduct(id);
+    await expect(archiveProduct(id)).rejects.toThrow("sudah diarsip");
+    await expect(updateProduct(id, product(cat, { productName: "Produk Lama", isActive: true }))).rejects.toThrow(
+      "Pulihkan dulu",
+    );
+    await restoreProduct(id);
+    await setProductActive(id, true);
   });
 });

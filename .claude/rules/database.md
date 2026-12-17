@@ -21,8 +21,8 @@ File acuan: `database/db_toko_joki.sql` (12 tabel, 7 view, 1 trigger, contoh dat
 
 ## Tabel
 - `tb_game`, `tb_patch`: game dan versi patch (status aktif).
-- `tb_category`: pohon kategori (`parent_id`, `sort_order`).
-- `tb_product`: `service_type`, `unit`, `price`, `is_manual_price`, `min_qty`, `estimated_hours`, `patch_id` (NULL = tidak ikut rolling), `sort_order` (urutan tampil di dalam kategori), `progress_tracking` `none` / `daily` / `weekly` (default `none`).
+- `tb_category`: pohon kategori (`parent_id`, `sort_order`, `archived_at` NULL = tidak diarsip).
+- `tb_product`: `service_type`, `unit`, `price`, `is_manual_price`, `min_qty`, `estimated_hours`, `patch_id` (NULL = tidak ikut rolling), `sort_order` (urutan tampil di dalam kategori), `progress_tracking` `none` / `daily` / `weekly` (default `none`), `archived_at` (NULL = tidak diarsip; arsip hanya untuk data nonaktif yang punya transaksi).
 - `tb_package_item`: isi produk bertipe `package`.
 - `tb_admin`: `role` `owner` / `admin`, `password_hash` bcrypt.
 - `tb_customer`: `contact_type` (`whatsapp` / `email`) + `contact_value` UNIQUE `uq_customer_contact` (identitas pelanggan: WhatsApp 08xx 10–14 digit atau email huruf kecil). `discord_id` + `discord_username` hanya default (akun Discord terakhir dipakai), **tidak UNIQUE** (index biasa `idx_customer_discord`). `tiktok_username` opsional, tanpa `@`, huruf kecil, index biasa `idx_customer_tiktok`.

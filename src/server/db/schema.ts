@@ -84,6 +84,7 @@ export const tbCategory = mysqlTable(
     categoryName: varchar("category_name", { length: 100 }).notNull(),
     sortOrder: smallint("sort_order").notNull().default(0),
     isActive: tinyint("is_active").notNull().default(1),
+    archivedAt: datetime("archived_at", { mode: "string" }),
   },
   (table) => [
     foreignKey({ columns: [table.parentId], foreignColumns: [table.categoryId], name: "fk_category_parent" })
@@ -116,6 +117,7 @@ export const tbProduct = mysqlTable(
     estimatedHours: decimal("estimated_hours", { precision: 6, scale: 2 }),
     description: text("description"),
     isActive: tinyint("is_active").notNull().default(1),
+    archivedAt: datetime("archived_at", { mode: "string" }),
     createdAt: datetime("created_at", { mode: "string" }).notNull().default(sql`CURRENT_TIMESTAMP`),
     updatedAt: datetime("updated_at", { mode: "string" }).notNull().default(sql`CURRENT_TIMESTAMP`),
   },

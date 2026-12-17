@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActiveBadge } from "@/components/active-badge";
+import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildCategoryTree, flattenTree } from "@/lib/category-tree";
@@ -47,6 +48,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ pr
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
             <ActiveBadge active={product.isActive === 1} />
+            {product.archivedAt ? <Badge variant="neutral">Diarsip {formatDateTimeLabel(product.archivedAt)}</Badge> : null}
             Terakhir diubah {formatDateTimeLabel(product.updatedAt)}
           </span>
         }
@@ -58,7 +60,10 @@ export default async function EditProductPage({ params }: { params: Promise<{ pr
               key={product.updatedAt}
               gameId={product.gameId}
               productId={product.productId}
-              categories={flattenTree(buildCategoryTree(categories))}
+              categories={flattenTree(
+                // Produk yang diarsip tetap boleh disimpan di kategorinya (yang mungkin ikut diarsip).
+                buildCategoryTree(product.archivedAt ? categories : categories.filter((c) => !c.archivedAt)),
+              )}
               patches={patches}
               defaultValues={{
                 categoryId: String(product.categoryId),

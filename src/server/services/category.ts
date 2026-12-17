@@ -1,14 +1,21 @@
 import "server-only";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { formatDateTimeData } from "@/lib/format";
 import { categorySchema, type CategoryInput } from "@/lib/validation/master";
 import { db, type Tx } from "@/server/db";
-import { tbCategory, tbProduct } from "@/server/db/schema";
-import { buildCategoryTree, type CategoryRow, wouldCreateCycle } from "@/lib/category-tree";
+import { tbCategory, tbOrderDetail, tbPackageItem, tbProduct } from "@/server/db/schema";
+import { buildCategoryTree, type CategoryRow, getDescendantIds, wouldCreateCycle } from "@/lib/category-tree";
 import { ServiceError, toServiceError } from "./errors";
 
-export type CategoryListRow = CategoryRow & { gameId: number; productCount: number };
+export type CategoryListRow = CategoryRow & {
+  gameId: number;
+  archivedAt: string | null;
+  productCount: number;
+  /** Produk langsung di kategori ini yang sudah pernah dipesan. */
+  orderedProductCount: number;
+};
 
-/** Semua kategori satu game (datar), dengan jumlah produk langsung. */
+/** Semua kategori satu game (datar, termasuk yang diarsip), dengan jumlah produk langsung. */
 export async function listCategories(gameId: number): Promise<CategoryListRow[]> {
   return db
     .select({
@@ -18,6 +25,10 @@ export async function listCategories(gameId: number): Promise<CategoryListRow[]>
       categoryName: tbCategory.categoryName,
       sortOrder: tbCategory.sortOrder,
       isActive: tbCategory.isActive,
+      archivedAt: tbCategory.archivedAt,
+      orderedProductCount: sql<number>`(SELECT COUNT(*) FROM tb_product WHERE tb_product.category_id = tb_category.category_id AND EXISTS (SELECT 1 FROM tb_order_detail WHERE tb_order_detail.product_id = tb_product.product_id))`.mapWith(
+        Number,
+      ),
       productCount: sql<number>`(SELECT COUNT(*) FROM tb_product WHERE tb_product.category_id = ${tbCategory.categoryId})`.mapWith(
         Number,
       ),
@@ -40,12 +51,13 @@ async function getCategoryForUpdate(tx: Tx, categoryId: number) {
 async function assertParentInGame(tx: Tx, parentId: number | null, gameId: number) {
   if (parentId === null) return;
   const [parent] = await tx
-    .select({ gameId: tbCategory.gameId })
+    .select({ gameId: tbCategory.gameId, archivedAt: tbCategory.archivedAt })
     .from(tbCategory)
     .where(eq(tbCategory.categoryId, parentId))
     .limit(1);
   if (!parent) throw new ServiceError("Kategori induk tidak ditemukan.");
   if (parent.gameId !== gameId) throw new ServiceError("Kategori induk harus dari game yang sama.");
+  if (parent.archivedAt) throw new ServiceError("Kategori induk sudah diarsip. Pulihkan dulu atau pilih induk lain.");
 }
 
 const siblingsOf = (gameId: number, parentId: number | null) =>
@@ -126,31 +138,149 @@ export async function moveCategory(categoryId: number, direction: "up" | "down")
 }
 
 export async function setCategoryActive(categoryId: number, active: boolean) {
-  const [result] = await db
-    .update(tbCategory)
-    .set({ isActive: active ? 1 : 0 })
-    .where(eq(tbCategory.categoryId, categoryId));
-  if (result.affectedRows === 0) throw new ServiceError("Kategori tidak ditemukan.");
+  await db.transaction(async (tx) => {
+    const category = await getCategoryForUpdate(tx, categoryId);
+    if (active && category.archivedAt) throw new ServiceError("Kategori ini diarsip. Pulihkan dulu sebelum diaktifkan.");
+    await tx.update(tbCategory).set({ isActive: active ? 1 : 0 }).where(eq(tbCategory.categoryId, categoryId));
+  });
 }
 
-/** Hapus hanya kategori kosong (tanpa sub-kategori dan tanpa produk). */
-export async function deleteCategory(categoryId: number) {
-  const [child] = await db
-    .select({ id: tbCategory.categoryId })
+// ------------------------------------------------------------------ hapus berantai & arsip
+
+/** Kategori + semua sub-kategorinya (terdalam dulu, cocok untuk DELETE) dan produk di dalamnya, terkunci. */
+async function loadSubtree(tx: Tx, category: { categoryId: number; gameId: number }) {
+  const rows = await tx
+    .select({
+      categoryId: tbCategory.categoryId,
+      parentId: tbCategory.parentId,
+      categoryName: tbCategory.categoryName,
+      sortOrder: tbCategory.sortOrder,
+      isActive: tbCategory.isActive,
+    })
     .from(tbCategory)
-    .where(eq(tbCategory.parentId, categoryId))
-    .limit(1);
-  if (child) throw new ServiceError("Kategori masih punya sub-kategori. Nonaktifkan saja.");
-  const [product] = await db
-    .select({ id: tbProduct.productId })
+    .where(eq(tbCategory.gameId, category.gameId))
+    .for("update");
+  const parentOf = new Map(rows.map((row) => [row.categoryId, row.parentId]));
+  const depth = (id: number) => {
+    let value = 0;
+    for (let parent = parentOf.get(id) ?? null; parent !== null && value < rows.length; parent = parentOf.get(parent) ?? null) {
+      value += 1;
+    }
+    return value;
+  };
+  const categoryIds = [category.categoryId, ...getDescendantIds(rows, category.categoryId)].sort(
+    (a, b) => depth(b) - depth(a),
+  );
+  const products = await tx
+    .select({ productId: tbProduct.productId, productName: tbProduct.productName })
     .from(tbProduct)
-    .where(eq(tbProduct.categoryId, categoryId))
-    .limit(1);
-  if (product) throw new ServiceError("Kategori masih punya produk. Nonaktifkan saja.");
+    .where(inArray(tbProduct.categoryId, categoryIds))
+    .for("update");
+  return { categoryIds, products, productIds: products.map((product) => product.productId) };
+}
+
+/** Nama untuk pesan error: "A, B, C, dan 2 lainnya". */
+function nameList(names: string[], max = 3) {
+  const unique = [...new Set(names)];
+  const shown = unique.slice(0, max).join(", ");
+  return unique.length > max ? `${shown}, dan ${unique.length - max} lainnya` : shown;
+}
+
+/**
+ * Hapus kategori NONAKTIF beserta semua sub-kategori, produk, dan isi paketnya dalam satu transaksi.
+ * Ditolak bila ada produk di dalamnya yang pernah dipesan (arsipkan saja) atau menjadi isi paket di luar cabang ini.
+ */
+export async function deleteCategory(categoryId: number) {
   try {
-    const [result] = await db.delete(tbCategory).where(eq(tbCategory.categoryId, categoryId));
-    if (result.affectedRows === 0) throw new ServiceError("Kategori tidak ditemukan.");
+    return await db.transaction(async (tx) => {
+      const category = await getCategoryForUpdate(tx, categoryId);
+      if (category.isActive) throw new ServiceError("Nonaktifkan kategori dulu sebelum dihapus.");
+      const { categoryIds, products, productIds } = await loadSubtree(tx, category);
+
+      if (productIds.length > 0) {
+        const ordered = await tx
+          .selectDistinct({ productId: tbOrderDetail.productId })
+          .from(tbOrderDetail)
+          .where(inArray(tbOrderDetail.productId, productIds));
+        if (ordered.length > 0) {
+          const orderedIds = new Set(ordered.map((row) => row.productId));
+          const names = products.filter((p) => orderedIds.has(p.productId)).map((p) => p.productName);
+          throw new ServiceError(
+            `Tidak bisa dihapus: ${ordered.length} produk sudah pernah dipesan (${nameList(names)}). Arsipkan saja.`,
+          );
+        }
+        const external = await tx
+          .select({ packageName: tbProduct.productName })
+          .from(tbPackageItem)
+          .innerJoin(tbProduct, eq(tbProduct.productId, tbPackageItem.packageId))
+          .where(and(inArray(tbPackageItem.itemProductId, productIds), notInArray(tbPackageItem.packageId, productIds)));
+        if (external.length > 0) {
+          throw new ServiceError(
+            `Tidak bisa dihapus: ada produk di kategori ini yang menjadi isi paket lain (${nameList(external.map((e) => e.packageName))}). Keluarkan dari paket dulu.`,
+          );
+        }
+        await tx.delete(tbPackageItem).where(inArray(tbPackageItem.packageId, productIds));
+        await tx.delete(tbPackageItem).where(inArray(tbPackageItem.itemProductId, productIds));
+        await tx.delete(tbProduct).where(inArray(tbProduct.productId, productIds));
+      }
+      // Terdalam dulu agar FK parent_id tidak menolak.
+      for (const id of categoryIds) await tx.delete(tbCategory).where(eq(tbCategory.categoryId, id));
+      return { categories: categoryIds.length, products: productIds.length };
+    });
   } catch (err) {
-    throw toServiceError(err, { referenced: "Kategori masih dipakai. Nonaktifkan saja." });
+    throw toServiceError(err, { referenced: "Kategori masih dipakai data lain. Arsipkan saja." });
   }
+}
+
+/**
+ * Arsipkan kategori NONAKTIF: kategori, semua sub-kategori, dan produk di dalamnya dicap archived_at yang sama
+ * (yang sudah diarsip lebih dulu tidak diubah). Data tetap ada untuk riwayat order dan laporan.
+ */
+export async function archiveCategory(categoryId: number) {
+  return db.transaction(async (tx) => {
+    const category = await getCategoryForUpdate(tx, categoryId);
+    if (category.archivedAt) throw new ServiceError("Kategori ini sudah diarsip.");
+    if (category.isActive) throw new ServiceError("Nonaktifkan kategori dulu sebelum diarsip.");
+    const { categoryIds, productIds } = await loadSubtree(tx, category);
+    const archivedAt = formatDateTimeData(new Date());
+    await tx
+      .update(tbCategory)
+      .set({ archivedAt })
+      .where(and(inArray(tbCategory.categoryId, categoryIds), isNull(tbCategory.archivedAt)));
+    if (productIds.length > 0) {
+      await tx
+        .update(tbProduct)
+        .set({ archivedAt })
+        .where(and(inArray(tbProduct.productId, productIds), isNull(tbProduct.archivedAt)));
+    }
+    return { categories: categoryIds.length, products: productIds.length };
+  });
+}
+
+/** Pulihkan kategori dari arsip beserta isi yang diarsip bersamanya. Tetap nonaktif; aktifkan manual bila perlu. */
+export async function restoreCategory(categoryId: number) {
+  await db.transaction(async (tx) => {
+    const category = await getCategoryForUpdate(tx, categoryId);
+    if (!category.archivedAt) throw new ServiceError("Kategori ini tidak diarsip.");
+    if (category.parentId !== null) {
+      const [parent] = await tx
+        .select({ archivedAt: tbCategory.archivedAt })
+        .from(tbCategory)
+        .where(eq(tbCategory.categoryId, category.parentId))
+        .limit(1);
+      if (parent?.archivedAt) throw new ServiceError("Kategori induknya juga diarsip. Pulihkan induknya dulu.");
+    }
+    const { categoryIds, productIds } = await loadSubtree(tx, category);
+    const batch = category.archivedAt;
+    await tx
+      .update(tbCategory)
+      .set({ archivedAt: null })
+      .where(and(inArray(tbCategory.categoryId, categoryIds), eq(tbCategory.archivedAt, batch)));
+    if (productIds.length > 0) {
+      await tx
+        .update(tbProduct)
+        .set({ archivedAt: null })
+        .where(and(inArray(tbProduct.productId, productIds), eq(tbProduct.archivedAt, batch)));
+    }
+  });
 }

@@ -1,4 +1,4 @@
-import { PlusIcon } from "lucide-react";
+import { ArchiveIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
@@ -16,7 +16,7 @@ import { ProductTable, type ProductRow } from "./product-table";
 
 export const metadata: Metadata = { title: "Produk & kategori" };
 
-type SearchParams = Promise<{ game?: string; category?: string }>;
+type SearchParams = Promise<{ game?: string; category?: string; arsip?: string }>;
 
 export default async function ProductsPage({ searchParams }: { searchParams: SearchParams }) {
   await requireAdmin();
@@ -41,11 +41,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   const requestedGame = Number(params.game);
   const game = games.find((g) => g.gameId === requestedGame) ?? games.find((g) => g.isActive === 1) ?? games[0]!;
 
-  const [categories, products, patches] = await Promise.all([
+  const showArchived = params.arsip === "1";
+  const [allCategories, allProducts, patches] = await Promise.all([
     listCategories(game.gameId),
     listProducts(game.gameId),
     listPatchOptions(game.gameId),
   ]);
+  // Arsip disembunyikan kecuali "Tampilkan arsip" dipilih.
+  const categories = showArchived ? allCategories : allCategories.filter((c) => !c.archivedAt);
+  const products = showArchived ? allProducts : allProducts.filter((p) => !p.archivedAt);
 
   const requestedCategory = Number(params.category);
   const selectedCategory = categories.find((c) => c.categoryId === requestedCategory) ?? null;
@@ -61,12 +65,13 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   // Produk yang berada langsung di kategori terpilih, sesuai urutan tampil (untuk dialog urutan).
   const orderable = selectedCategory
     ? products
-        .filter((p) => p.categoryId === selectedCategory.categoryId)
+        .filter((p) => p.categoryId === selectedCategory.categoryId && !p.archivedAt)
         .sort((a, b) => a.sortOrder - b.sortOrder || a.productName.localeCompare(b.productName, "id"))
         .map(({ productId, productName, isActive }) => ({ productId, productName, isActive }))
     : [];
 
-  const newHref = `/admin/master/products/new?game=${game.gameId}${selectedCategory ? `&category=${selectedCategory.categoryId}` : ""}`;
+  const newHref = `/admin/master/products/new?game=${game.gameId}${selectedCategory && !selectedCategory.archivedAt ? `&category=${selectedCategory.categoryId}` : ""}`;
+  const archiveToggleHref = `/admin/master/products?game=${game.gameId}${selectedCategory ? `&category=${selectedCategory.categoryId}` : ""}${showArchived ? "" : "&arsip=1"}`;
 
   return (
     <>
@@ -80,6 +85,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
         actions={
           <>
             <GameSwitcher games={games} gameId={game.gameId} />
+            <Button asChild variant="outline">
+              <Link href={archiveToggleHref}>
+                <ArchiveIcon /> {showArchived ? "Sembunyikan arsip" : "Tampilkan arsip"}
+              </Link>
+            </Button>
             {selectedCategory ? (
               <ProductOrderDialog
                 key={orderable.map((p) => p.productId).join(",")}
@@ -101,11 +111,18 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
           <CategoryTreePanel
             gameId={game.gameId}
             categories={categories}
+            allCategories={allCategories}
+            showArchived={showArchived}
             selectedCategoryId={selectedCategory?.categoryId ?? null}
           />
         </div>
         <Card className="min-w-0">
-          <ProductTable products={rows} patchVersions={patches.map((p) => p.version)} />
+          <ProductTable
+            key={showArchived ? "arsip" : "biasa"}
+            products={rows}
+            patchVersions={patches.map((p) => p.version)}
+            showArchived={showArchived}
+          />
         </Card>
       </div>
     </>

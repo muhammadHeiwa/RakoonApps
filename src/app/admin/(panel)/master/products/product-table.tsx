@@ -22,7 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { ServiceType } from "@/lib/constants";
 import { formatRupiah } from "@/lib/format";
 import { SERVICE_TYPE_LABELS } from "@/lib/validation/master";
-import { deleteProductAction, setProductActiveAction } from "./actions";
+import { archiveProductAction, deleteProductAction, restoreProductAction, setProductActiveAction } from "./actions";
 
 export type ProductRow = {
   productId: number;
@@ -37,18 +37,42 @@ export type ProductRow = {
   isManualPrice: number;
   minQty: number;
   isActive: number;
+  archivedAt: string | null;
   packageItemCount: number;
   usedInPackageCount: number;
   orderCount: number;
 };
 
-type StatusFilter = "all" | "active" | "inactive";
+type StatusFilter = "all" | "active" | "inactive" | "archived";
 
-export function ProductTable({ products, patchVersions }: { products: ProductRow[]; patchVersions: string[] }) {
+/** Cocokkan status: "Nonaktif" tidak memuat produk yang diarsip; "Diarsip" hanya yang diarsip. */
+function matchesStatus(product: ProductRow, status: StatusFilter) {
+  switch (status) {
+    case "all":
+      return true;
+    case "active":
+      return product.isActive === 1;
+    case "inactive":
+      return product.isActive === 0 && !product.archivedAt;
+    case "archived":
+      return product.archivedAt !== null;
+  }
+}
+
+export function ProductTable({
+  products,
+  patchVersions,
+  showArchived,
+}: {
+  products: ProductRow[];
+  patchVersions: string[];
+  /** Produk diarsip ikut dikirim; tampilkan pilihan filter "Diarsip". */
+  showArchived: boolean;
+}) {
   const [search, setSearch] = useState("");
   const [patch, setPatch] = useState("");
   const [serviceType, setServiceType] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("active");
+  const [status, setStatus] = useState<StatusFilter>(showArchived ? "archived" : "active");
   const [sorting, setSorting] = useState<SortingState>([]);
 
   const data = useMemo(
@@ -57,7 +81,7 @@ export function ProductTable({ products, patchVersions }: { products: ProductRow
         (p) =>
           (patch === "" || (patch === "none" ? p.patchVersion === null : p.patchVersion === patch)) &&
           (serviceType === "" || p.serviceType === serviceType) &&
-          (status === "all" || (status === "active" ? p.isActive === 1 : p.isActive === 0)),
+          matchesStatus(p, status),
       ),
     [products, patch, serviceType, status],
   );
@@ -123,7 +147,8 @@ export function ProductTable({ products, patchVersions }: { products: ProductRow
       {
         accessorKey: "isActive",
         header: "Status",
-        cell: ({ row }) => <ActiveBadge active={row.original.isActive === 1} />,
+        cell: ({ row }) =>
+          row.original.archivedAt ? <Badge variant="neutral">Arsip</Badge> : <ActiveBadge active={row.original.isActive === 1} />,
       },
       {
         id: "actions",
@@ -189,6 +214,7 @@ export function ProductTable({ products, patchVersions }: { products: ProductRow
         >
           <option value="active">Aktif</option>
           <option value="inactive">Nonaktif</option>
+          {showArchived ? <option value="archived">Diarsip</option> : null}
           <option value="all">Semua status</option>
         </NativeSelect>
       </div>
@@ -236,13 +262,36 @@ function SortHeader({ label, onClick }: { label: string; onClick: () => void }) 
 
 function RowActions({ product }: { product: ProductRow }) {
   const deletable = product.orderCount === 0 && product.usedInPackageCount === 0;
+  const editLink = (
+    <Button variant="ghost" size="icon-sm" asChild>
+      <Link href={`/admin/master/products/${product.productId}`} aria-label={`Ubah ${product.productName}`}>
+        <PencilIcon />
+      </Link>
+    </Button>
+  );
+
+  if (product.archivedAt) {
+    return (
+      <div className="flex justify-end gap-1">
+        {editLink}
+        <ConfirmDialog
+          title="Pulihkan produk?"
+          description={`${product.productName} tampil lagi di Master data dengan status nonaktif.`}
+          confirmLabel="Pulihkan"
+          onConfirm={() => restoreProductAction(product.productId)}
+          trigger={
+            <Button variant="ghost" size="sm">
+              Pulihkan
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex justify-end gap-1">
-      <Button variant="ghost" size="icon-sm" asChild>
-        <Link href={`/admin/master/products/${product.productId}`} aria-label={`Ubah ${product.productName}`}>
-          <PencilIcon />
-        </Link>
-      </Button>
+      {editLink}
       <ConfirmDialog
         title={product.isActive ? "Nonaktifkan produk?" : "Aktifkan produk?"}
         description={
@@ -268,6 +317,18 @@ function RowActions({ product }: { product: ProductRow }) {
           trigger={
             <Button variant="ghost" size="sm" className="text-destructive">
               Hapus
+            </Button>
+          }
+        />
+      ) : product.isActive === 0 && product.orderCount > 0 ? (
+        <ConfirmDialog
+          title="Arsipkan produk?"
+          description={`${product.productName} sudah pernah dipesan, jadi tidak bisa dihapus. Produk disembunyikan dari Master data; riwayat order dan laporan tetap utuh.`}
+          confirmLabel="Arsipkan"
+          onConfirm={() => archiveProductAction(product.productId)}
+          trigger={
+            <Button variant="ghost" size="sm">
+              Arsipkan
             </Button>
           }
         />

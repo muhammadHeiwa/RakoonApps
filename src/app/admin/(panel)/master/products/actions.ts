@@ -6,14 +6,24 @@ import type { ActionResult } from "@/lib/action-result";
 import type { CategoryInput, PackageItemInput, ProductInput, ReorderProductsInput } from "@/lib/validation/master";
 import { adminAction } from "@/server/action";
 import {
+  archiveCategory,
   createCategory,
   deleteCategory,
+  restoreCategory,
   moveCategory,
   setCategoryActive,
   updateCategory,
 } from "@/server/services/category";
 import { removePackageItem, upsertPackageItem } from "@/server/services/package";
-import { createProduct, deleteProduct, reorderProducts, setProductActive, updateProduct } from "@/server/services/product";
+import {
+  archiveProduct,
+  createProduct,
+  deleteProduct,
+  reorderProducts,
+  restoreProduct,
+  setProductActive,
+  updateProduct,
+} from "@/server/services/product";
 
 const idSchema = z.number().int().positive();
 
@@ -57,9 +67,25 @@ export async function setCategoryActiveAction(categoryId: number, active: boolea
 
 export async function deleteCategoryAction(categoryId: number): Promise<ActionResult> {
   return adminAction(async () => {
-    await deleteCategory(idSchema.parse(categoryId));
+    const result = await deleteCategory(idSchema.parse(categoryId));
     revalidateProducts();
-    return { ok: true, message: "Kategori dihapus." };
+    return { ok: true, message: `Kategori dihapus (${result.categories} kategori, ${result.products} produk).` };
+  });
+}
+
+export async function archiveCategoryAction(categoryId: number): Promise<ActionResult> {
+  return adminAction(async () => {
+    const result = await archiveCategory(idSchema.parse(categoryId));
+    revalidateProducts();
+    return { ok: true, message: `Kategori diarsip (${result.categories} kategori, ${result.products} produk).` };
+  });
+}
+
+export async function restoreCategoryAction(categoryId: number): Promise<ActionResult> {
+  return adminAction(async () => {
+    await restoreCategory(idSchema.parse(categoryId));
+    revalidateProducts();
+    return { ok: true, message: "Kategori dipulihkan dari arsip (masih nonaktif)." };
   });
 }
 
@@ -93,6 +119,22 @@ export async function deleteProductAction(productId: number): Promise<ActionResu
     await deleteProduct(idSchema.parse(productId));
     revalidateProducts();
     return { ok: true, message: "Produk dihapus." };
+  });
+}
+
+export async function archiveProductAction(productId: number): Promise<ActionResult> {
+  return adminAction(async () => {
+    await archiveProduct(idSchema.parse(productId));
+    revalidateProducts(productId);
+    return { ok: true, message: "Produk diarsip." };
+  });
+}
+
+export async function restoreProductAction(productId: number): Promise<ActionResult> {
+  return adminAction(async () => {
+    await restoreProduct(idSchema.parse(productId));
+    revalidateProducts(productId);
+    return { ok: true, message: "Produk dipulihkan dari arsip (masih nonaktif)." };
   });
 }
 
