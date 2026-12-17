@@ -11,7 +11,7 @@ export function renameForPatch(name: string, oldVersion: string, newVersion: str
   return name.replace(pattern, newVersion);
 }
 
-export type PackageItemLink = { packageId: number; itemProductId: number; qty: number };
+export type PackageItemLink = { packageId: number; itemProductId: number; qty: number; sortOrder: number };
 
 /**
  * Salin isi paket untuk paket yang ikut disalin. Item yang juga disalin diarahkan ke id
@@ -24,5 +24,6 @@ export function remapPackageItems(items: PackageItemLink[], idMap: Map<number, n
       packageId: idMap.get(item.packageId)!,
       itemProductId: idMap.get(item.itemProductId) ?? item.itemProductId,
       qty: item.qty,
+      sortOrder: item.sortOrder,
     }));
 }

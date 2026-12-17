@@ -17,7 +17,7 @@ import {
   updateCategory,
 } from "./category";
 import { createGame, deleteGame } from "./game";
-import { listPackageItemCandidates, removePackageItem, upsertPackageItem } from "./package";
+import { getPackageItems, listPackageItemCandidates, removePackageItem, upsertPackageItem } from "./package";
 import { activatePatch, createPatch, deletePatch, listPatches } from "./patch";
 import { getCatalog } from "./pricelist";
 import {
@@ -29,7 +29,7 @@ import {
   setProductActive,
   updateProduct,
 } from "./product";
-import { createOrder } from "./order";
+import { createOrder, getOrderDetail } from "./order";
 import { executeRolling, previewRolling } from "./rolling-patch";
 
 afterAll(async () => {
@@ -111,7 +111,7 @@ describe("produk & paket", () => {
     await upsertPackageItem(pkg, { itemProductId: "12", qty: "7" });
     await upsertPackageItem(pkg, { itemProductId: "12", qty: "14" }); // ubah qty
     const items = await db.select().from(tbPackageItem).where(eq(tbPackageItem.packageId, pkg));
-    expect(items).toEqual([{ packageId: pkg, itemProductId: 12, qty: 14 }]);
+    expect(items).toEqual([{ packageId: pkg, itemProductId: 12, qty: 14, sortOrder: 1 }]);
 
     await expect(upsertPackageItem(pkg, { itemProductId: "15", qty: "1" })).rejects.toThrow("paket lain");
     await expect(upsertPackageItem(pkg, { itemProductId: String(pkg), qty: "1" })).rejects.toThrow("dirinya sendiri");
@@ -326,5 +326,50 @@ describe("hapus berantai & arsip kategori", () => {
     );
     await restoreProduct(id);
     await setProductActive(id, true);
+  });
+});
+
+describe("urutan isi paket", () => {
+  it("mengikuti urutan saat ditambahkan; ubah qty tidak memindahkan; dipakai di order & katalog", async () => {
+    const gameId = await createGame({ gameCode: "PKO", gameName: "Game Urutan Paket" });
+    const cat = await createCategory(gameId, { categoryName: "Endgame", parentId: "" });
+    const aa = await createProduct(product(cat, { productName: "AA Clear", price: "40000" }));
+    const moc = await createProduct(product(cat, { productName: "MOC Starward", price: "35000" }));
+    const as = await createProduct(product(cat, { productName: "AS Starward", price: "30000" }));
+    const pkg = await createProduct(product(cat, { productName: "Paket Urutan", serviceType: "package", price: "90000" }));
+    const names = async () => (await getPackageItems(pkg)).map((item) => item.productName);
+
+    await upsertPackageItem(pkg, { itemProductId: String(aa), qty: "1" });
+    await upsertPackageItem(pkg, { itemProductId: String(moc), qty: "1" });
+    await upsertPackageItem(pkg, { itemProductId: String(as), qty: "1" });
+    expect(await names()).toEqual(["AA Clear", "MOC Starward", "AS Starward"]); // bukan A-Z
+
+    await upsertPackageItem(pkg, { itemProductId: String(moc), qty: "2" });
+    expect(await names()).toEqual(["AA Clear", "MOC Starward", "AS Starward"]);
+
+    await removePackageItem(pkg, moc);
+    await upsertPackageItem(pkg, { itemProductId: String(moc), qty: "1" });
+    expect(await names()).toEqual(["AA Clear", "AS Starward", "MOC Starward"]); // ditambah ulang -> paling bawah
+
+    const catalog = await getCatalog(gameId);
+    expect(catalog.find((p) => p.productId === pkg)!.packageItems.map((i) => i.productName)).toEqual([
+      "AA Clear",
+      "AS Starward",
+      "MOC Starward",
+    ]);
+
+    const { orderId } = await createOrder(2, {
+      gameId: String(gameId),
+      customer: { contact: "0899 7777 2222", customerName: "Pelanggan Urutan Paket" },
+      discordUserId: "",
+      discordUsername: "",
+      setDiscordAsDefault: true,
+      estimatedCompletion: "",
+      notes: "",
+      accounts: [{ key: "a", accountLabel: "Akun 1", gameUid: "", gameServer: "" }],
+      items: [{ accountKey: "a", productId: String(pkg), qty: "1", unitPrice: "", startDate: "" }],
+    });
+    const children = (await getOrderDetail(orderId))!.details.filter((d) => d.parentDetailId !== null);
+    expect(children.map((d) => d.productName)).toEqual(["AA Clear", "AS Starward", "MOC Starward"]);
   });
 });

@@ -24,15 +24,15 @@ describe("remapPackageItems", () => {
     ]);
     const result = remapPackageItems(
       [
-        { packageId: 15, itemProductId: 13, qty: 42 },
-        { packageId: 15, itemProductId: 5, qty: 1 },
-        { packageId: 99, itemProductId: 5, qty: 1 },
+        { packageId: 15, itemProductId: 13, qty: 42, sortOrder: 2 },
+        { packageId: 15, itemProductId: 5, qty: 1, sortOrder: 1 },
+        { packageId: 99, itemProductId: 5, qty: 1, sortOrder: 1 },
       ],
       idMap,
     );
     expect(result).toEqual([
-      { packageId: 115, itemProductId: 13, qty: 42 },
-      { packageId: 115, itemProductId: 105, qty: 1 },
+      { packageId: 115, itemProductId: 13, qty: 42, sortOrder: 2 }, // urutan isi paket ikut disalin
+      { packageId: 115, itemProductId: 105, qty: 1, sortOrder: 1 },
     ]);
   });
 });

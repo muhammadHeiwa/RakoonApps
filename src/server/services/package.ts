@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { packageItemSchema, type PackageItemInput } from "@/lib/validation/master";
 import { db } from "@/server/db";
 import { tbCategory, tbPackageItem, tbPatch, tbProduct } from "@/server/db/schema";
@@ -25,7 +25,8 @@ export async function getPackageItems(packageId: number) {
     .innerJoin(tbProduct, eq(tbProduct.productId, tbPackageItem.itemProductId))
     .leftJoin(tbPatch, eq(tbPatch.patchId, tbProduct.patchId))
     .where(eq(tbPackageItem.packageId, packageId))
-    .orderBy(asc(tbProduct.productName));
+    // Urutan saat ditambahkan (sort_order), nama hanya sebagai pemecah seri.
+    .orderBy(asc(tbPackageItem.sortOrder), asc(tbProduct.productName));
 }
 
 /**
@@ -52,7 +53,10 @@ async function getProductWithGame(productId: number) {
   return row ?? null;
 }
 
-/** Tambah item ke paket, atau ubah qty bila sudah ada. */
+/**
+ * Tambah item ke paket (masuk paling bawah: sort_order = MAX + 1), atau ubah qty bila sudah ada
+ * (posisinya tetap).
+ */
 export async function upsertPackageItem(packageId: number, input: PackageItemInput) {
   const data = packageItemSchema.parse(input);
   const pkg = await getProductWithGame(packageId);
@@ -64,21 +68,34 @@ export async function upsertPackageItem(packageId: number, input: PackageItemInp
   if (!item) throw new ServiceError("Produk isi tidak ditemukan.");
   if (item.serviceType === "package") throw new ServiceError("Paket tidak bisa berisi paket lain.");
   if (item.gameId !== pkg.gameId) throw new ServiceError("Isi paket harus dari game yang sama.");
-  if (item.isActive !== 1) {
-    // Produk nonaktif yang sudah ada di paket masih boleh diubah qty-nya, tetapi tidak bisa ditambahkan baru.
-    const [existing] = await db
-      .select({ qty: tbPackageItem.qty })
-      .from(tbPackageItem)
-      .where(and(eq(tbPackageItem.packageId, packageId), eq(tbPackageItem.itemProductId, data.itemProductId)))
-      .limit(1);
-    if (!existing) throw new ServiceError("Produk nonaktif tidak bisa ditambahkan ke paket.");
-  }
 
   try {
-    await db
-      .insert(tbPackageItem)
-      .values({ packageId, itemProductId: data.itemProductId, qty: data.qty })
-      .onDuplicateKeyUpdate({ set: { qty: data.qty } });
+    await db.transaction(async (tx) => {
+      // Kunci baris paket agar dua penambahan bersamaan tidak mendapat posisi yang sama.
+      await tx.select({ id: tbProduct.productId }).from(tbProduct).where(eq(tbProduct.productId, packageId)).for("update");
+      const [existing] = await tx
+        .select({ qty: tbPackageItem.qty })
+        .from(tbPackageItem)
+        .where(and(eq(tbPackageItem.packageId, packageId), eq(tbPackageItem.itemProductId, data.itemProductId)))
+        .limit(1);
+
+      if (existing) {
+        await tx
+          .update(tbPackageItem)
+          .set({ qty: data.qty })
+          .where(and(eq(tbPackageItem.packageId, packageId), eq(tbPackageItem.itemProductId, data.itemProductId)));
+        return;
+      }
+      // Produk nonaktif yang sudah ada di paket masih boleh diubah qty-nya, tetapi tidak bisa ditambahkan baru.
+      if (item.isActive !== 1) throw new ServiceError("Produk nonaktif tidak bisa ditambahkan ke paket.");
+      const [last] = await tx
+        .select({ max: sql<number>`COALESCE(MAX(${tbPackageItem.sortOrder}), 0)`.mapWith(Number) })
+        .from(tbPackageItem)
+        .where(eq(tbPackageItem.packageId, packageId));
+      await tx
+        .insert(tbPackageItem)
+        .values({ packageId, itemProductId: data.itemProductId, qty: data.qty, sortOrder: (last?.max ?? 0) + 1 });
+    });
   } catch (err) {
     throw toServiceError(err);
   }

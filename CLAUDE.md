@@ -20,7 +20,7 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 
 ### Produk
 - Kategori berbentuk pohon tanpa batas kedalaman (`parent_id`), contoh `Exploring > Planet A`, lalu produk `Area 1`.
-- `service_type`: `one_time`, `duration` (daily, per hari), `package` (bundling, isinya di `tb_package_item`, harga paket diatur manual).
+- `service_type`: `one_time`, `duration` (daily, per hari), `package` (bundling, isinya di `tb_package_item`, harga paket diatur manual). Isi paket tampil **sesuai urutan saat ditambahkan** (`tb_package_item.sort_order`), di master data, detail order, dan pricelist.
 - `unit`: `item` atau `day`. Untuk `day`, `qty` = jumlah hari. "Daily" dan "Daily + Weekly Quest" adalah dua produk dengan harga per hari berbeda.
 - `is_manual_price = 1` (joki build): `price` NULL, admin mengisi `unit_price` saat order.
 - `min_qty`: contoh daily minimal 7 hari.

@@ -134,6 +134,8 @@ export const tbPackageItem = mysqlTable(
       .notNull()
       .references(() => tbProduct.productId, { onDelete: "restrict", onUpdate: "cascade" }),
     qty: smallint("qty", { unsigned: true }).notNull().default(1),
+    /** Posisi di dalam paket = urutan saat ditambahkan (kecil lebih dulu). */
+    sortOrder: smallint("sort_order", { unsigned: true }).notNull().default(0),
   },
   (table) => [primaryKey({ columns: [table.packageId, table.itemProductId] })],
 );

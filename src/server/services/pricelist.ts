@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { buildCategoryTree, flattenTree } from "@/lib/category-tree";
 import type { CatalogProduct } from "@/lib/catalog";
 import { db } from "@/server/db";
@@ -69,7 +69,7 @@ export async function getCatalog(gameId: number): Promise<CatalogProduct[]> {
         .from(tbPackageItem)
         .innerJoin(tbProduct, eq(tbProduct.productId, tbPackageItem.itemProductId))
         .where(inArray(tbPackageItem.packageId, packageIds))
-        .orderBy(asc(tbPackageItem.packageId), sql`${tbProduct.serviceType} = 'duration' DESC`, asc(tbProduct.productName))
+        .orderBy(asc(tbPackageItem.packageId), asc(tbPackageItem.sortOrder), asc(tbProduct.productName))
     : [];
 
   return rows

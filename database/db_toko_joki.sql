@@ -78,6 +78,7 @@ CREATE TABLE tb_package_item (
     package_id      INT UNSIGNED NOT NULL,              -- product with service_type 'package'
     item_product_id INT UNSIGNED NOT NULL,              -- product included in the package
     qty             SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+    sort_order      SMALLINT UNSIGNED NOT NULL DEFAULT 0, -- position inside the package (order added)
     PRIMARY KEY (package_id, item_product_id),
     CONSTRAINT fk_package_item_package FOREIGN KEY (package_id) REFERENCES tb_product (product_id)
         ON UPDATE CASCADE ON DELETE CASCADE,
@@ -409,13 +410,13 @@ JOIN (
 SET tb_product.sort_order = product_rank.position,
     tb_product.updated_at = tb_product.updated_at;
 
-INSERT INTO tb_package_item (package_id, item_product_id, qty) VALUES
-(15, 13, 42),   -- daily + weekly for one patch (6 weeks)
-(15, 5, 1),
-(15, 7, 1),
-(15, 8, 1),
-(15, 9, 1),
-(15, 10, 1);
+INSERT INTO tb_package_item (package_id, item_product_id, qty, sort_order) VALUES
+(15, 13, 42, 1),   -- daily + weekly for one patch (6 weeks)
+(15, 5, 1, 2),
+(15, 7, 1, 3),
+(15, 8, 1, 4),
+(15, 9, 1, 5),
+(15, 10, 1, 6);
 
 INSERT INTO tb_admin (username, password_hash, admin_name, role) VALUES
 ('owner', '$2y$10$contohhashbcryptbukanpasswordasli', 'Pemilik Toko', 'owner'),

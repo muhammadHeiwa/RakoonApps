@@ -83,7 +83,8 @@ async function loadProductContext(tx: Tx, gameId: number, productIds: number[]) 
           .from(tbPackageItem)
           .innerJoin(tbProduct, eq(tbProduct.productId, tbPackageItem.itemProductId))
           .where(inArray(tbPackageItem.packageId, packageIds))
-          .orderBy(asc(tbProduct.productName));
+          // Urutan isi paket = urutan saat ditambahkan di master data.
+          .orderBy(asc(tbPackageItem.sortOrder), asc(tbProduct.productName));
   return { products, packageContents };
 }
 
