@@ -2,12 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { SERVICE_TYPES } from "@/lib/constants";
 import { handleActionResult } from "@/lib/form-result";
@@ -184,16 +185,36 @@ export function ProductForm({ gameId, categories, patches, productId, defaultVal
         <Input id="estimatedHours" inputMode="decimal" aria-invalid={!!errors.estimatedHours} {...form.register("estimatedHours")} />
       </FormField>
 
-      <div className="flex items-end pb-2">
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox {...form.register("isActive")} />
-          Aktif (tampil di pricelist)
-        </label>
-      </div>
-
       <FormField label="Deskripsi (opsional)" htmlFor="description" error={errors.description?.message} className="md:col-span-2">
         <Textarea id="description" rows={3} {...form.register("description")} />
       </FormField>
+
+      <Controller
+        control={form.control}
+        name="isActive"
+        render={({ field }) => (
+          <div className="flex items-center gap-3 rounded-control border border-border p-3 md:col-span-2">
+            <Switch
+              id="isActive"
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              onBlur={field.onBlur}
+              ref={field.ref}
+              aria-describedby="isActive-hint"
+            />
+            <div className="flex flex-col">
+              <label htmlFor="isActive" className="cursor-pointer text-sm font-medium">
+                {field.value ? "Aktif" : "Nonaktif"}
+              </label>
+              <span id="isActive-hint" className="text-xs text-muted-foreground">
+                {field.value
+                  ? "Tampil di pricelist dan bisa dipilih saat input order."
+                  : "Tidak tampil di pricelist dan tidak bisa dipilih saat input order."}
+              </span>
+            </div>
+          </div>
+        )}
+      />
 
       <div className="flex gap-2 md:col-span-2">
         <Button type="submit" disabled={isSubmitting || (!!productId && !isDirty)}>

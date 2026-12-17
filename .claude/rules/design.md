@@ -62,6 +62,7 @@ Aturan:
 - Tombol utama `--primary`, sekunder outline `--border`, aksi positif kedua (mis. "+ Simulasi") outline `--primary`.
 - Target sentuh minimal 44px di halaman publik.
 - Ikon lucide-react, 16–20px. Tanpa emoji di UI.
+- Status aktif/nonaktif di form memakai **switch** (`components/ui/switch.tsx`, Radix dari paket `radix-ui`), bukan checkbox; di form produk letaknya satu baris penuh tepat di atas tombol Simpan, dengan keterangan efeknya.
 
 ## Layout
 - **Publik (mobile-first)**: header (logo + nama, menu Pricelist / Cek pesanan, toggle tema). Pricelist: chip filter kategori, kartu produk dalam grid `auto-fill minmax(240px, 1fr)`, panel simulasi di samping (desktop) atau di bawah/sheet (mobile). Kontainer maks 1200px.
