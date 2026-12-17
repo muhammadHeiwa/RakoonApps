@@ -25,7 +25,7 @@ File acuan: `database/db_toko_joki.sql` (12 tabel, 7 view, 1 trigger, contoh dat
 - `tb_product`: `service_type`, `unit`, `price`, `is_manual_price`, `min_qty`, `estimated_hours`, `patch_id` (NULL = tidak ikut rolling), `sort_order` (urutan tampil di dalam kategori).
 - `tb_package_item`: isi produk bertipe `package`.
 - `tb_admin`: `role` `owner` / `admin`, `password_hash` bcrypt.
-- `tb_customer`: `whatsapp_number` unik (identitas pelanggan). `discord_id` + `discord_username` hanya default (akun Discord terakhir dipakai), **tidak UNIQUE** (index biasa `idx_customer_discord`).
+- `tb_customer`: `whatsapp_number` unik (identitas pelanggan). `discord_id` + `discord_username` hanya default (akun Discord terakhir dipakai), **tidak UNIQUE** (index biasa `idx_customer_discord`). `tiktok_username` opsional, tanpa `@`, huruf kecil, index biasa `idx_customer_tiktok`.
 - `tb_order`: `order_code` unik, `discord_user_id` + `discord_username` (akun Discord order ini, dipakai semua tiketnya), `total_price`, `estimated_completion`, `order_status`.
 - `tb_order_account`: akun game per order (`account_label`, `game_uid`, `game_server`, `discord_ticket_id`, `ticket_closed_at`).
 - `tb_order_detail`: salinan `product_name` & `unit_price`, `qty`, `subtotal` (kolom terhitung), `parent_detail_id` untuk isi paket, `detail_status`.

@@ -21,7 +21,7 @@ import {
   removeOrderItem,
   updateOrderInfo,
 } from "./order";
-import { findCustomerByWhatsapp } from "./customer";
+import { findCustomerByWhatsapp, listCustomers } from "./customer";
 import { upsertPackageItem } from "./package";
 import { getProofFile, recordPayment } from "./payment";
 import { createProduct } from "./product";
@@ -268,5 +268,33 @@ describe("akun Discord per order", () => {
     await expect(
       updateOrderInfo(orderId, { discordUserId: "abc", discordUsername: "", estimatedCompletion: "", notes: "" }),
     ).rejects.toThrow("17–20 digit");
+  });
+});
+
+describe("username TikTok pelanggan", () => {
+  const WA = "0899 1357 2468";
+  const withTiktok = (tiktokUsername: string) =>
+    baseOrder({ customer: { whatsappNumber: WA, customerName: "Pelanggan TikTok", tiktokUsername } });
+  const tiktokOf = async () => (await findCustomerByWhatsapp(WA))!.tiktokUsername;
+
+  it("pelanggan baru: disimpan tanpa @ dan huruf kecil", async () => {
+    const { orderId } = await createOrder(2, withTiktok(" @Pelanggan.TT "));
+    expect(await tiktokOf()).toBe("pelanggan.tt");
+    expect((await getOrderDetail(orderId))!.tiktokUsername).toBe("pelanggan.tt");
+  });
+
+  it("pelanggan lama: nilai baru memperbarui, kosong tidak menghapus", async () => {
+    await createOrder(2, withTiktok("akun_baru"));
+    expect(await tiktokOf()).toBe("akun_baru");
+    await createOrder(2, withTiktok(""));
+    expect(await tiktokOf()).toBe("akun_baru");
+  });
+
+  it("muncul dan bisa dicari di daftar pelanggan", async () => {
+    const { rows } = await listCustomers({ q: "@AKUN_BARU" });
+    expect(rows.map((row) => row.tiktokUsername)).toContain("akun_baru");
+    const row = rows.find((r) => r.tiktokUsername === "akun_baru")!;
+    expect(row).toMatchObject({ whatsappNumber: "089913572468", orderCount: 3 });
+    expect(Number(row.totalSpent)).toBeGreaterThan(0);
   });
 });

@@ -156,9 +156,15 @@ export const tbCustomer = mysqlTable(
     /** Default akun Discord (terakhir dipakai). Akun per order ada di tb_order. */
     discordId: varchar("discord_id", { length: 30 }),
     discordUsername: varchar("discord_username", { length: 50 }),
+    /** Opsional; tanpa "@", huruf kecil (lihat src/lib/tiktok.ts). */
+    tiktokUsername: varchar("tiktok_username", { length: 50 }),
     createdAt: datetime("created_at", { mode: "string" }).notNull().default(sql`CURRENT_TIMESTAMP`),
   },
-  (table) => [unique("whatsapp_number").on(table.whatsappNumber), index("idx_customer_discord").on(table.discordId)],
+  (table) => [
+    unique("whatsapp_number").on(table.whatsappNumber),
+    index("idx_customer_discord").on(table.discordId),
+    index("idx_customer_tiktok").on(table.tiktokUsername),
+  ],
 );
 
 // ---------------------------------------------------------------- 3. transactions

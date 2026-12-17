@@ -277,6 +277,7 @@ export async function getOrderDetail(orderId: number) {
       customerId: tbCustomer.customerId,
       customerName: tbCustomer.customerName,
       whatsappNumber: tbCustomer.whatsappNumber,
+      tiktokUsername: tbCustomer.tiktokUsername,
       discordUserId: tbOrder.discordUserId,
       discordUsername: tbOrder.discordUsername,
     })

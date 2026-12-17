@@ -66,6 +66,7 @@ Aturan:
 ## Layout
 - **Publik (mobile-first)**: header (logo + nama, menu Pricelist / Cek pesanan, toggle tema). Pricelist: chip filter kategori, kartu produk dalam grid `auto-fill minmax(240px, 1fr)`, panel simulasi di samping (desktop) atau di bawah/sheet (mobile). Kontainer maks 1200px.
 - **Admin (desktop-first)**: sidebar kiri 240–260px (logo, Dashboard [owner], Pesanan, Input order, Master data: Produk & kategori, Game & patch, Pelanggan, Admin) dan konten di kanan. Tetap bisa dipakai di tablet/HP: sidebar jadi drawer, tabel bisa digeser horizontal.
+- **Master data > Pelanggan**: tabel hanya-baca (nama → link ke daftar pesanan pelanggan, WhatsApp, TikTok `@username`, Discord utama, jumlah pesanan, total belanja, pesanan terakhir) dengan kotak cari dan paginasi seperti daftar Pesanan.
 
 ## Referensi layar
 Wireframe ada di canvas "Desain UI toko joki" (Pricelist + simulasi, Cek pesanan, Dashboard owner, Master data produk, Input order & pembayaran, Detail order & log progres).

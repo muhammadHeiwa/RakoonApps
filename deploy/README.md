@@ -133,7 +133,7 @@ pm2 startup          # jalankan perintah sudo yang ditampilkan, agar hidup lagi 
 pm2 save
 ```
 
-**Jika ada migrasi baru** di `database/migrations/`, backup lalu jalankan sebagai root **sebelum** deploy. Migrasi 001 dan 002 sudah termasuk di `init-production.sql`, jadi jangan dijalankan lagi.
+**Jika ada migrasi baru** di `database/migrations/`, backup lalu jalankan sebagai root **sebelum** deploy. `init-production.sql` sudah memuat semua migrasi yang ada saat file itu dibuat, jadi catat nomor migrasi terakhir ketika server dibuat dan jalankan hanya migrasi sesudahnya.
 
 ## 6. Cron dan backup
 

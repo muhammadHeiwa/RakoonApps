@@ -102,8 +102,10 @@ CREATE TABLE tb_customer (
     whatsapp_number  VARCHAR(20)  NOT NULL UNIQUE,
     discord_id       VARCHAR(30)  NULL,                 -- default: Discord account used most recently
     discord_username VARCHAR(50)  NULL,
+    tiktok_username  VARCHAR(50)  NULL,                 -- optional, stored without "@", lowercase
     created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_customer_discord (discord_id)
+    INDEX idx_customer_discord (discord_id),
+    INDEX idx_customer_tiktok (tiktok_username)
 ) ENGINE=InnoDB;
 
 -- =====================================================================
@@ -402,9 +404,9 @@ INSERT INTO tb_admin (username, password_hash, admin_name, role) VALUES
 ('owner', '$2y$10$contohhashbcryptbukanpasswordasli', 'Pemilik Toko', 'owner'),
 ('admin', '$2y$10$contohhashbcryptbukanpasswordasli', 'Admin Utama', 'admin');
 
-INSERT INTO tb_customer (customer_name, whatsapp_number, discord_id, discord_username) VALUES
-('Budi',  '081234567890', '100000000000000001', 'budi_trailblazer'),
-('Sinta', '081298765432', '100000000000000002', 'sinta.hsr');
+INSERT INTO tb_customer (customer_name, whatsapp_number, discord_id, discord_username, tiktok_username) VALUES
+('Budi',  '081234567890', '100000000000000001', 'budi_trailblazer', 'budi.trailblazer'),
+('Sinta', '081298765432', '100000000000000002', 'sinta.hsr', NULL);
 
 -- Budi's order: 2 accounts in a single order
 INSERT INTO tb_order (order_code, customer_id, discord_user_id, discord_username, admin_id, game_id, order_date, total_price, estimated_completion, order_status) VALUES

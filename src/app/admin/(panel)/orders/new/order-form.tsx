@@ -38,7 +38,7 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
     resolver: zodResolver(createOrderSchema),
     defaultValues: {
       gameId: String(games[0]?.gameId ?? ""),
-      customer: { whatsappNumber: "", customerName: "" },
+      customer: { whatsappNumber: "", customerName: "", tiktokUsername: "" },
       discordUserId: "",
       discordUsername: "",
       setDiscordAsDefault: true,
@@ -72,6 +72,7 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
       form.clearErrors("customer.whatsappNumber");
       if (result.data) {
         form.setValue("customer.customerName", result.data.customerName);
+        form.setValue("customer.tiktokUsername", result.data.tiktokUsername ?? "");
         // Akun Discord order diisi dari default pelanggan; admin boleh menggantinya.
         form.setValue("discordUserId", result.data.discordId ?? "");
         form.setValue("discordUsername", result.data.discordUsername ?? "");
@@ -80,6 +81,7 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
       } else {
         if (customer.status === "found") {
           form.setValue("customer.customerName", "");
+          form.setValue("customer.tiktokUsername", "");
           form.setValue("discordUserId", "");
           form.setValue("discordUsername", "");
         }
@@ -166,6 +168,22 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
                 <Input id="customerName" maxLength={100} aria-invalid={!!errors.customer?.customerName} {...form.register("customer.customerName")} />
               </FormField>
             ) : null}
+            <FormField
+              label="Username TikTok (opsional)"
+              htmlFor="tiktokUsername"
+              error={errors.customer?.tiktokUsername?.message}
+              hint={customer.status === "found" ? "Mengubah isian ini memperbarui data pelanggan." : "Tanpa @, mis. budi.hsr"}
+              className="md:col-span-2"
+            >
+              <Input
+                id="tiktokUsername"
+                maxLength={60}
+                autoComplete="off"
+                placeholder="budi.hsr"
+                aria-invalid={!!errors.customer?.tiktokUsername}
+                {...form.register("customer.tiktokUsername")}
+              />
+            </FormField>
 
             {/* Akun Discord order: bisa berbeda dari order sebelumnya */}
             <FormField

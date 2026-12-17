@@ -31,7 +31,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/admin/master/products", label: "Produk & kategori", icon: BoxesIcon },
       { href: "/admin/master/games", label: "Game & patch", icon: Gamepad2Icon },
-      { href: "/admin/master/customers", label: "Pelanggan", icon: UsersIcon, soon: true },
+      { href: "/admin/master/customers", label: "Pelanggan", icon: UsersIcon },
       { href: "/admin/master/admins", label: "Admin", icon: ShieldIcon, soon: true },
     ],
   },

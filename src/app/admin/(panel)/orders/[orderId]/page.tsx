@@ -168,6 +168,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
                 <dd>{order.customerName}</dd>
                 <dt className="text-muted-foreground">WhatsApp</dt>
                 <dd>{order.whatsappNumber}</dd>
+                <dt className="text-muted-foreground">TikTok</dt>
+                <dd className="min-w-0 break-all">
+                  {order.tiktokUsername ? `@${order.tiktokUsername}` : <span className="text-muted-foreground">Belum diisi</span>}
+                </dd>
                 <dt className="text-muted-foreground">Discord</dt>
                 <dd className="min-w-0">
                   {order.discordUserId ? (
