@@ -28,6 +28,7 @@
     "date-fns": "^4.4.0",
     "discord-api-types": "^0.38.62",
     "drizzle-orm": "^0.45.4",
+    "exceljs": "4.4.0",
     "iron-session": "^9.1.1",
     "lucide-react": "^1.88.0",
     "mysql2": "^3.26.1",

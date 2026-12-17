@@ -66,7 +66,7 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 - Node.js LTS terbaru, **Next.js** (App Router) + **TypeScript** strict, **pnpm**.
 - **MySQL 8** (development: MySQL lokal/XAMPP) + **Drizzle ORM** (`mysql2`). Skema diambil dari DB yang sudah ada (`drizzle-kit pull`).
 - Auth admin dibuat sendiri: bcrypt + session cookie terenkripsi (iron-session/jose). Jangan pakai NextAuth/Better Auth.
-- UI: Tailwind + shadcn/ui, TanStack Table, react-hook-form + zod, lucide-react, chart ringan (Recharts).
+- UI: Tailwind + shadcn/ui, TanStack Table, react-hook-form + zod, lucide-react, chart ringan (Recharts), file Excel dengan **exceljs** (server saja).
 - Server Actions untuk mutasi, Route Handlers untuk file bukti.
 
 ```
@@ -92,6 +92,8 @@ Prioritas pertama:
 
 Menyusul: dashboard owner (grafik harian/bulanan, pesanan terbaru, produk terlaris), tiket Discord, cron retensi bukti, laporan tugas kuliah.
 
+Laporan Excel (owner): `/admin/laporan` → Route Handler `/api/reports/xlsx` (cek session + role owner sendiri, karena `/api` tidak dijaga `proxy.ts`). Filter rentang tanggal pesan (bawaan bulan berjalan, maks. 366 hari) + status (bawaan semua kecuali `cancelled`). Sheet: Ringkasan, Transaksi, Detail penjualan (tanpa baris isi paket), Pendapatan harian, Pendapatan bulanan (keduanya per tanggal bayar, order batal tidak dihitung, filter status tidak berlaku), Produk terlaris, Pelanggan. Uang berupa angka `"Rp"#,##0`, tanggal berupa tanggal Excel asli (jam dinding Asia/Jakarta). **Jangan masukkan** `notes`, `proof_path`, `discord_ticket_id`, `password_hash`, atau isi pesan Discord.
+
 ## Format
 - Zona waktu **Asia/Jakarta** di semua tempat.
 - Data/teknis: `yyyy-MM-dd HH:mm:ss` → `2026-12-13 10:22:39`.
@@ -101,7 +103,7 @@ Menyusul: dashboard owner (grafik harian/bulanan, pesanan terbaru, produk terlar
 
 ## Keamanan umum
 - Validasi semua input dengan zod di server.
-- `/admin/*` dan file bukti dilindungi session. Dashboard hanya untuk role `owner`.
+- `/admin/*`, file bukti, dan unduhan laporan dilindungi session. Dashboard dan Laporan hanya untuk role `owner`.
 - Cookie session `httpOnly`, `secure`, `sameSite=lax`.
 - Jangan me-log token, password, atau bukti pembayaran.
 

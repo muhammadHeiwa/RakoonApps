@@ -3,6 +3,7 @@
 import {
   BoxesIcon,
   ClipboardListIcon,
+  FileSpreadsheetIcon,
   Gamepad2Icon,
   LayoutDashboardIcon,
   PlusSquareIcon,
@@ -22,6 +23,7 @@ const NAV: NavGroup[] = [
   {
     items: [
       { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboardIcon, ownerOnly: true },
+      { href: "/admin/laporan", label: "Laporan", icon: FileSpreadsheetIcon, ownerOnly: true },
       { href: "/admin/orders", label: "Pesanan", icon: ClipboardListIcon },
       { href: "/admin/orders/new", label: "Input order", icon: PlusSquareIcon },
     ],
