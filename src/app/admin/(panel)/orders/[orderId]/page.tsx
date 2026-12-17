@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CONTACT_TYPE_LABEL } from "@/lib/contact";
 import { formatDateLabel, formatDateTimeLabel, formatRupiah } from "@/lib/format";
 import { isFinalStatus, PAYMENT_METHOD_LABELS } from "@/lib/status";
 import { requireAdmin } from "@/server/auth/session";
@@ -166,8 +167,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
                 <dt className="text-muted-foreground">Pelanggan</dt>
                 <dd>{order.customerName}</dd>
-                <dt className="text-muted-foreground">WhatsApp</dt>
-                <dd>{order.whatsappNumber}</dd>
+                <dt className="text-muted-foreground">{CONTACT_TYPE_LABEL[order.contactType]}</dt>
+                <dd className="min-w-0 break-all">{order.contactValue}</dd>
                 <dt className="text-muted-foreground">TikTok</dt>
                 <dd className="min-w-0 break-all">
                   {order.tiktokUsername ? `@${order.tiktokUsername}` : <span className="text-muted-foreground">Belum diisi</span>}

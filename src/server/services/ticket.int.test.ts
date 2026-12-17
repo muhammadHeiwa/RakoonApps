@@ -30,7 +30,7 @@ let detailA: number;
 
 const order = (discordUserId: string, wa: string, setDiscordAsDefault = true): CreateOrderInput => ({
   gameId: "1",
-  customer: { whatsappNumber: wa, customerName: "Pelanggan Tiket" },
+  customer: { contact: wa, customerName: "Pelanggan Tiket" },
   discordUserId,
   discordUsername: "tiket.test",
   setDiscordAsDefault,

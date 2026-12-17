@@ -21,7 +21,7 @@ import {
   removeOrderItem,
   updateOrderInfo,
 } from "./order";
-import { findCustomerByWhatsapp, listCustomers } from "./customer";
+import { findCustomerByContact, listCustomers } from "./customer";
 import { upsertPackageItem } from "./package";
 import { getProofFile, recordPayment } from "./payment";
 import { createProduct } from "./product";
@@ -54,7 +54,7 @@ afterAll(async () => {
 
 const baseOrder = (overrides: Partial<CreateOrderInput> = {}): CreateOrderInput => ({
   gameId: "1",
-  customer: { whatsappNumber: "0899 1111 2222", customerName: "Pelanggan Tes" },
+  customer: { contact: "0899 1111 2222", customerName: "Pelanggan Tes" },
   discordUserId: "",
   discordUsername: "",
   setDiscordAsDefault: true,
@@ -82,7 +82,8 @@ describe("createOrder", () => {
     expect(order).toMatchObject({
       orderStatus: "pending_payment",
       totalPrice: "121000.00",
-      whatsappNumber: "089911112222",
+      contactType: "whatsapp",
+      contactValue: "089911112222",
       estimatedCompletion: "2026-12-31 22:00:00",
     });
     expect(order.accounts).toHaveLength(2);
@@ -92,7 +93,7 @@ describe("createOrder", () => {
     // order kedua hari ini mendapat urutan berikutnya; pelanggan sama dipakai ulang (WA format lain)
     const second = await createOrder(
       2,
-      baseOrder({ customer: { whatsappNumber: "+62 899-1111-2222", customerName: "Nama Lain" } }),
+      baseOrder({ customer: { contact: "+62 899-1111-2222", customerName: "Nama Lain" } }),
     );
     expect(Number(second.orderCode.slice(11, 14))).toBe(Number(orderCode.slice(11, 14)) + 1);
     const secondDetail = (await getOrderDetail(second.orderId))!;
@@ -213,13 +214,13 @@ describe("akun Discord per order", () => {
   const ID_C = "400000000000000003";
   const withDiscord = (discordUserId: string, discordUsername: string, setDiscordAsDefault: boolean, wa = WA) =>
     baseOrder({
-      customer: { whatsappNumber: wa, customerName: "Pelanggan Discord" },
+      customer: { contact: wa, customerName: "Pelanggan Discord" },
       discordUserId,
       discordUsername,
       setDiscordAsDefault,
     });
   const defaultOf = async (wa = WA) => {
-    const customer = (await findCustomerByWhatsapp(wa))!;
+    const customer = (await findCustomerByContact(wa))!;
     return [customer.discordId, customer.discordUsername];
   };
   const discordOf = async (orderId: number) => {
@@ -274,8 +275,8 @@ describe("akun Discord per order", () => {
 describe("username TikTok pelanggan", () => {
   const WA = "0899 1357 2468";
   const withTiktok = (tiktokUsername: string) =>
-    baseOrder({ customer: { whatsappNumber: WA, customerName: "Pelanggan TikTok", tiktokUsername } });
-  const tiktokOf = async () => (await findCustomerByWhatsapp(WA))!.tiktokUsername;
+    baseOrder({ customer: { contact: WA, customerName: "Pelanggan TikTok", tiktokUsername } });
+  const tiktokOf = async () => (await findCustomerByContact(WA))!.tiktokUsername;
 
   it("pelanggan baru: disimpan tanpa @ dan huruf kecil", async () => {
     const { orderId } = await createOrder(2, withTiktok(" @Pelanggan.TT "));
@@ -294,7 +295,25 @@ describe("username TikTok pelanggan", () => {
     const { rows } = await listCustomers({ q: "@AKUN_BARU" });
     expect(rows.map((row) => row.tiktokUsername)).toContain("akun_baru");
     const row = rows.find((r) => r.tiktokUsername === "akun_baru")!;
-    expect(row).toMatchObject({ whatsappNumber: "089913572468", orderCount: 3 });
+    expect(row).toMatchObject({ contactValue: "089913572468", orderCount: 3 });
     expect(Number(row.totalSpent)).toBeGreaterThan(0);
+  });
+});
+
+describe("kontak pelanggan WhatsApp atau email", () => {
+  it("email: contact_type email, huruf kecil, dan dipakai ulang tanpa membedakan huruf besar", async () => {
+    const order = (contact: string) => baseOrder({ customer: { contact, customerName: "Pelanggan Email" } });
+    const first = await createOrder(2, order(" Pelanggan.Email@Example.COM "));
+    const detail = (await getOrderDetail(first.orderId))!;
+    expect(detail).toMatchObject({ contactType: "email", contactValue: "pelanggan.email@example.com" });
+
+    const second = await createOrder(2, order("pelanggan.email@example.com"));
+    expect((await getOrderDetail(second.orderId))!.customerId).toBe(detail.customerId);
+    expect((await findCustomerByContact("PELANGGAN.EMAIL@example.com"))?.customerId).toBe(detail.customerId);
+  });
+
+  it("kontak tidak valid ditolak saat membuat order", async () => {
+    await expect(createOrder(2, baseOrder({ customer: { contact: "0812", customerName: "X" } }))).rejects.toThrow();
+    await expect(createOrder(2, baseOrder({ customer: { contact: "x@", customerName: "X" } }))).rejects.toThrow();
   });
 });

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { normalizeWhatsapp } from "@/lib/phone";
 import { orderCodeDatePrefix, parseOrderSequence, randomOrderSuffix } from "./order-code";
 import { ItemRuleError, planOrderItem, type OrderableProduct, type PackageContent } from "./order-items";
 
@@ -85,14 +84,5 @@ describe("kode order", () => {
     expect(parseOrderSequence("KRD20261213001ANB9P")).toBe(1);
     expect(parseOrderSequence("KRD20261213042ANB9P")).toBe(42);
     expect(randomOrderSuffix()).toMatch(/^[A-Z0-9]{5}$/);
-  });
-});
-
-describe("normalizeWhatsapp", () => {
-  it("menyeragamkan ke 08xx", () => {
-    expect(normalizeWhatsapp("+62 812-3456-7890")).toBe("081234567890");
-    expect(normalizeWhatsapp("6281234567890")).toBe("081234567890");
-    expect(normalizeWhatsapp("0812 3456 7890")).toBe("081234567890");
-    expect(normalizeWhatsapp("81234567890")).toBe("081234567890");
   });
 });

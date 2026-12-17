@@ -19,7 +19,7 @@ describe("normalizeTiktok", () => {
 
 describe("customerSchema.tiktokUsername", () => {
   const parse = (tiktokUsername: string) =>
-    customerSchema.safeParse({ whatsappNumber: "081234567890", customerName: "Budi", tiktokUsername });
+    customerSchema.safeParse({ contact: "081234567890", customerName: "Budi", tiktokUsername });
 
   it("kosong menjadi null (opsional)", () => {
     expect(parse("   ").data?.tiktokUsername).toBeNull();

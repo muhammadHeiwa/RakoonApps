@@ -36,7 +36,7 @@ describe("buildWelcomeMessage", () => {
     const steps = embed.fields!.find((f) => f.name === "Cara cek status pesanan")!.value;
     expect(steps).toContain(`[halaman Cek pesanan](${CHECK})`);
     expect(steps).toContain("`KRD20261213001ANB9P`");
-    expect(steps).toContain("nomor WhatsApp");
+    expect(steps).toContain("nomor WhatsApp atau email");
     expect(embed.fields!.some((f) => f.name === "Pesan dari admin")).toBe(false);
 
     const button = (body.components![0] as { components: { url: string; label: string }[] }).components[0]!;

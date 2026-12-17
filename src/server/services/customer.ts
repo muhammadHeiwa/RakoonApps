@@ -1,6 +1,7 @@
 import "server-only";
 import { count, desc, eq, like, or, sql } from "drizzle-orm";
-import { normalizeWhatsapp } from "@/lib/phone";
+import { contactSchema } from "@/lib/contact";
+import type { ContactType } from "@/lib/constants";
 import { customerSchema, type CustomerInput } from "@/lib/validation/order";
 import { db, type Tx } from "@/server/db";
 import { tbCustomer } from "@/server/db/schema";
@@ -11,7 +12,8 @@ export type OrderDiscordAccount = { discordUserId: string | null; discordUsernam
 export type CustomerSummary = {
   customerId: number;
   customerName: string;
-  whatsappNumber: string;
+  contactType: ContactType;
+  contactValue: string;
   /** Default akun Discord (terakhir dipakai); order bisa memakai akun lain. */
   discordId: string | null;
   discordUsername: string | null;
@@ -21,24 +23,31 @@ export type CustomerSummary = {
 const customerColumns = {
   customerId: tbCustomer.customerId,
   customerName: tbCustomer.customerName,
-  whatsappNumber: tbCustomer.whatsappNumber,
+  contactType: tbCustomer.contactType,
+  contactValue: tbCustomer.contactValue,
   discordId: tbCustomer.discordId,
   discordUsername: tbCustomer.discordUsername,
   tiktokUsername: tbCustomer.tiktokUsername,
 };
 
-/** Cari pelanggan lewat nomor WA (dinormalisasi ke 08xx). */
-export async function findCustomerByWhatsapp(whatsapp: string): Promise<CustomerSummary | null> {
+/**
+ * Cari pelanggan lewat nomor WhatsApp atau email (dinormalisasi dengan contactSchema).
+ * Kontak yang tidak valid dianggap tidak ditemukan.
+ */
+export async function findCustomerByContact(contact: string): Promise<CustomerSummary | null> {
+  const parsed = contactSchema.safeParse(contact);
+  if (!parsed.success) return null;
   const [customer] = await db
     .select(customerColumns)
     .from(tbCustomer)
-    .where(eq(tbCustomer.whatsappNumber, normalizeWhatsapp(whatsapp)))
+    .where(eq(tbCustomer.contactValue, parsed.data.value))
     .limit(1);
   return customer ?? null;
 }
 
 /**
- * Pakai pelanggan yang sudah terdaftar dengan nomor WA ini, atau buat pelanggan baru.
+ * Pakai pelanggan yang sudah terdaftar dengan kontak ini, atau buat pelanggan baru
+ * (contact_type ditentukan otomatis dari kontak).
  * Dipanggil di dalam transaksi order.
  *
  * Akun Discord order:
@@ -57,12 +66,17 @@ export async function getOrCreateCustomer(
   const [existing] = await tx
     .select({ customerId: tbCustomer.customerId, tiktokUsername: tbCustomer.tiktokUsername })
     .from(tbCustomer)
-    .where(eq(tbCustomer.whatsappNumber, data.whatsappNumber))
+    .where(eq(tbCustomer.contactValue, data.contact.value))
     .for("update");
   if (!existing) {
-    const [result] = await tx
-      .insert(tbCustomer)
-      .values({ ...data, discordId: discord.discordUserId, discordUsername: discord.discordUsername });
+    const [result] = await tx.insert(tbCustomer).values({
+      customerName: data.customerName,
+      contactType: data.contact.type,
+      contactValue: data.contact.value,
+      tiktokUsername: data.tiktokUsername,
+      discordId: discord.discordUserId,
+      discordUsername: discord.discordUsername,
+    });
     return result.insertId;
   }
 
@@ -94,7 +108,7 @@ const orderCount = sql<number>`(SELECT COUNT(*) ${ownOrders})`.mapWith(Number);
 const totalSpent = sql<string>`(SELECT COALESCE(SUM(tb_order.total_price), 0) ${ownOrders})`;
 const lastOrderDate = sql<string | null>`(SELECT MAX(tb_order.order_date) ${ownOrders})`;
 
-/** Daftar pelanggan (cari nama / no. WA / TikTok), urut order terakhir terbaru. */
+/** Daftar pelanggan (cari nama / kontak / TikTok), urut order terakhir terbaru. */
 export async function listCustomers(filter: { q?: string; page?: number }) {
   const q = filter.q?.trim();
   const where = q
@@ -103,7 +117,7 @@ export async function listCustomers(filter: { q?: string; page?: number }) {
         const tiktokPattern = `%${q.replace(/^@+/, "").replace(/[%_\\]/g, "\\$&")}%`;
         return or(
           like(tbCustomer.customerName, pattern),
-          like(tbCustomer.whatsappNumber, pattern),
+          like(tbCustomer.contactValue, pattern),
           like(tbCustomer.tiktokUsername, tiktokPattern),
         );
       })()

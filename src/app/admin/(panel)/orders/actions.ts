@@ -11,9 +11,9 @@ import type {
   CreateOrderInput,
   OrderInfoInput,
 } from "@/lib/validation/order";
-import { whatsappSchema } from "@/lib/validation/order";
+import { contactSchema } from "@/lib/contact";
 import { adminAction } from "@/server/action";
-import { findCustomerByWhatsapp, type CustomerSummary } from "@/server/services/customer";
+import { findCustomerByContact, type CustomerSummary } from "@/server/services/customer";
 import {
   addOrderAccount,
   addOrderItem,
@@ -34,11 +34,11 @@ function revalidateOrder(orderId?: number) {
   if (orderId) revalidatePath(`/admin/orders/${orderId}`);
 }
 
-export async function findCustomerAction(whatsapp: string): Promise<ActionResult<CustomerSummary | null>> {
+export async function findCustomerAction(contact: string): Promise<ActionResult<CustomerSummary | null>> {
   return adminAction(async () => {
-    const parsed = whatsappSchema.safeParse(whatsapp);
-    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Nomor WA tidak valid." };
-    return { ok: true, data: await findCustomerByWhatsapp(parsed.data) };
+    const parsed = contactSchema.safeParse(contact);
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Nomor WhatsApp / email tidak valid." };
+    return { ok: true, data: await findCustomerByContact(parsed.data.value) };
   });
 }
 

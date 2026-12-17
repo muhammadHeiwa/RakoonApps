@@ -33,6 +33,7 @@ import {
 
 import {
   ADMIN_ROLES,
+  CONTACT_TYPES,
   DETAIL_STATUSES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
@@ -152,7 +153,9 @@ export const tbCustomer = mysqlTable(
   {
     customerId: int("customer_id", { unsigned: true }).autoincrement().primaryKey(),
     customerName: varchar("customer_name", { length: 100 }).notNull(),
-    whatsappNumber: varchar("whatsapp_number", { length: 20 }).notNull(),
+    /** Identitas pelanggan: WhatsApp 08xx atau email huruf kecil (src/lib/contact.ts). */
+    contactType: mysqlEnum("contact_type", CONTACT_TYPES).notNull(),
+    contactValue: varchar("contact_value", { length: 100 }).notNull(),
     /** Default akun Discord (terakhir dipakai). Akun per order ada di tb_order. */
     discordId: varchar("discord_id", { length: 30 }),
     discordUsername: varchar("discord_username", { length: 50 }),
@@ -161,7 +164,7 @@ export const tbCustomer = mysqlTable(
     createdAt: datetime("created_at", { mode: "string" }).notNull().default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
-    unique("whatsapp_number").on(table.whatsappNumber),
+    unique("uq_customer_contact").on(table.contactValue),
     index("idx_customer_discord").on(table.discordId),
     index("idx_customer_tiktok").on(table.tiktokUsername),
   ],
@@ -291,7 +294,7 @@ export const viewActivePricelist = mysqlView("view_active_pricelist", {
 
 export const viewOrderCheck = mysqlView("view_order_check", {
   orderCode: varchar("order_code", { length: 20 }).notNull(),
-  whatsappNumber: varchar("whatsapp_number", { length: 20 }).notNull(),
+  contactValue: varchar("contact_value", { length: 100 }).notNull(),
   orderDate: datetime("order_date", { mode: "string" }).notNull(),
   orderStatus: mysqlEnum("order_status", ORDER_STATUSES).notNull(),
   estimatedCompletion: datetime("estimated_completion", { mode: "string" }),

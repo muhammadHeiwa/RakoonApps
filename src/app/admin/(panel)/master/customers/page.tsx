@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CONTACT_TYPE_LABEL } from "@/lib/contact";
 import { formatDateTimeLabel, formatRupiah } from "@/lib/format";
 import { requireAdmin } from "@/server/auth/session";
 import { listCustomers } from "@/server/services/customer";
@@ -39,7 +40,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Se
       />
 
       <form className="mb-4 flex justify-end gap-2" action="/admin/master/customers">
-        <Input name="q" defaultValue={q} placeholder="Nama, no. WA, atau TikTok" className="w-64" aria-label="Cari pelanggan" />
+        <Input name="q" defaultValue={q} placeholder="Nama, WA, email, atau TikTok" className="w-64" aria-label="Cari pelanggan" />
         <Button type="submit" variant="outline" size="icon" aria-label="Cari">
           <SearchIcon />
         </Button>
@@ -50,7 +51,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Se
           <TableHeader>
             <TableRow>
               <TableHead>Nama</TableHead>
-              <TableHead>WhatsApp</TableHead>
+              <TableHead>Kontak</TableHead>
               <TableHead>TikTok</TableHead>
               <TableHead>Discord utama</TableHead>
               <TableHead className="text-right">Pesanan</TableHead>
@@ -70,13 +71,16 @@ export default async function CustomersPage({ searchParams }: { searchParams: Se
               <TableRow key={customer.customerId}>
                 <TableCell>
                   <Link
-                    href={`/admin/orders?q=${encodeURIComponent(customer.whatsappNumber)}`}
+                    href={`/admin/orders?q=${encodeURIComponent(customer.contactValue)}`}
                     className="font-medium text-primary hover:underline"
                   >
                     {customer.customerName}
                   </Link>
                 </TableCell>
-                <TableCell className="whitespace-nowrap tabular-nums">{customer.whatsappNumber}</TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {customer.contactValue}
+                  <span className="block text-xs text-muted-foreground">{CONTACT_TYPE_LABEL[customer.contactType]}</span>
+                </TableCell>
                 <TableCell>
                   {customer.tiktokUsername ? `@${customer.tiktokUsername}` : <span className="text-muted-foreground">-</span>}
                 </TableCell>

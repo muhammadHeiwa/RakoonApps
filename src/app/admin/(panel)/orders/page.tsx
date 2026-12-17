@@ -75,7 +75,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
         })}
         <form className="ml-auto flex gap-2" action="/admin/orders">
           {status ? <input type="hidden" name="status" value={status} /> : null}
-          <Input name="q" defaultValue={q} placeholder="Kode, nama, atau no. WA" className="w-56" aria-label="Cari pesanan" />
+          <Input name="q" defaultValue={q} placeholder="Kode, nama, WA, atau email" className="w-56" aria-label="Cari pesanan" />
           <Button type="submit" variant="outline" size="icon" aria-label="Cari">
             <SearchIcon />
           </Button>
@@ -138,7 +138,7 @@ function OrderCard({ order }: { order: OrderRow }) {
         <p className="flex items-center gap-2">
           <UserIcon className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate font-medium">{order.customerName}</span>
-          <span className="truncate text-xs text-muted-foreground">{order.whatsappNumber}</span>
+          <span className="truncate text-xs text-muted-foreground">{order.contactValue}</span>
         </p>
         <p className="flex items-center gap-2 text-muted-foreground">
           <Gamepad2Icon className="size-4 shrink-0" />

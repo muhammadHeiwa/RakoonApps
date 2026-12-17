@@ -6,12 +6,12 @@ import { db } from "@/server/db";
 import { viewOrderCheck } from "@/server/db/schema";
 
 /**
- * Cek pesanan publik dari view_order_check. Kode order DAN nomor WA harus cocok;
+ * Cek pesanan publik dari view_order_check. Kode order DAN kontak (WhatsApp/email) harus cocok;
  * bila salah satu tidak cocok hasilnya sama (null) agar tidak membocorkan data.
- * Nomor WA tidak ikut dikembalikan.
+ * Kontak tidak ikut dikembalikan.
  */
 export async function checkOrder(input: OrderCheckInput) {
-  const { orderCode, whatsappNumber } = orderCheckSchema.parse(input);
+  const { orderCode, contact } = orderCheckSchema.parse(input);
   const rows = await db
     .select({
       orderCode: viewOrderCheck.orderCode,
@@ -25,7 +25,7 @@ export async function checkOrder(input: OrderCheckInput) {
       detailStatus: viewOrderCheck.detailStatus,
     })
     .from(viewOrderCheck)
-    .where(and(eq(viewOrderCheck.orderCode, orderCode), eq(viewOrderCheck.whatsappNumber, whatsappNumber)))
+    .where(and(eq(viewOrderCheck.orderCode, orderCode), eq(viewOrderCheck.contactValue, contact.value)))
     .orderBy(asc(viewOrderCheck.accountLabel));
 
   const [first] = rows;

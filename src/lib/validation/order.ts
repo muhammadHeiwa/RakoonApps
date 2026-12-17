@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import { DETAIL_STATUSES, ORDER_STATUSES, PAYMENT_METHODS } from "@/lib/constants";
-import { isValidWhatsapp, normalizeWhatsapp } from "@/lib/phone";
+import { contactSchema } from "@/lib/contact";
 import { isValidTiktok, normalizeTiktok } from "@/lib/tiktok";
 
 const MONEY_RE = /^\d{1,10}(\.\d{1,2})?$/;
@@ -40,11 +40,6 @@ export const optionalDateTimeLocal = z
     return match ? `${match[1]} ${match[2]}:00` : null;
   });
 
-export const whatsappSchema = z
-  .string()
-  .transform(normalizeWhatsapp)
-  .refine(isValidWhatsapp, "Nomor WA tidak valid, mis. 081234567890.");
-
 /** Username TikTok opsional: dinormalisasi (tanpa "@"/spasi, huruf kecil); kosong -> null. */
 export const tiktokSchema = z
   .string()
@@ -53,9 +48,12 @@ export const tiktokSchema = z
   .transform((v) => (v === "" ? null : v));
 
 // ------------------------------------------------------------------ pelanggan
-/** Identitas pelanggan = nomor WA. Akun Discord disimpan per order (lihat discordAccountFields). */
+/**
+ * Identitas pelanggan = kontak (nomor WhatsApp atau email, `{ type, value }` setelah parse).
+ * Akun Discord disimpan per order (lihat discordAccountFields).
+ */
 export const customerSchema = z.object({
-  whatsappNumber: whatsappSchema,
+  contact: contactSchema,
   customerName: requiredText("Nama pelanggan", 100),
   tiktokUsername: tiktokSchema.optional().transform((v) => v ?? null),
 });

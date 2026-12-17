@@ -17,7 +17,7 @@ let oneTimeId: number;
 
 const order: CreateOrderInput = {
   gameId: "1",
-  customer: { whatsappNumber: "0899 3333 4444", customerName: "Pelanggan Progres" },
+  customer: { contact: "0899 3333 4444", customerName: "Pelanggan Progres" },
   discordUserId: "",
   discordUsername: "",
   setDiscordAsDefault: true,

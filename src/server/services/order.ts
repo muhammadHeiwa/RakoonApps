@@ -221,7 +221,7 @@ export async function listOrders(filter: OrderListFilter) {
       or(
         like(tbOrder.orderCode, pattern),
         like(tbCustomer.customerName, pattern),
-        like(tbCustomer.whatsappNumber, pattern),
+        like(tbCustomer.contactValue, pattern),
       )!,
     );
   }
@@ -238,7 +238,8 @@ export async function listOrders(filter: OrderListFilter) {
         totalPrice: tbOrder.totalPrice,
         estimatedCompletion: tbOrder.estimatedCompletion,
         customerName: tbCustomer.customerName,
-        whatsappNumber: tbCustomer.whatsappNumber,
+        contactType: tbCustomer.contactType,
+        contactValue: tbCustomer.contactValue,
         gameCode: tbGame.gameCode,
         accountCount: sql<number>`(SELECT COUNT(*) FROM tb_order_account WHERE tb_order_account.order_id = ${tbOrder.orderId})`.mapWith(
           Number,
@@ -276,7 +277,8 @@ export async function getOrderDetail(orderId: number) {
       adminName: tbAdmin.adminName,
       customerId: tbCustomer.customerId,
       customerName: tbCustomer.customerName,
-      whatsappNumber: tbCustomer.whatsappNumber,
+      contactType: tbCustomer.contactType,
+      contactValue: tbCustomer.contactValue,
       tiktokUsername: tbCustomer.tiktokUsername,
       discordUserId: tbOrder.discordUserId,
       discordUsername: tbOrder.discordUsername,

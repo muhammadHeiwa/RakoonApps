@@ -36,7 +36,8 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 - `total_price` dihitung ulang dari jumlah `subtotal` setiap kali detail berubah.
 - `estimated_completion` diisi manual oleh admin.
 - **Username TikTok** (opsional) disimpan di `tb_customer.tiktok_username` tanpa spasi dan awalan `@`, huruf kecil (`src/lib/tiktok.ts`), index biasa (bukan UNIQUE). Di Input order terisi otomatis dari pelanggan lama; nilai baru memperbarui `tb_customer`, field kosong tidak menghapus nilai lama. Tampil di kartu Ringkasan detail order dan di Master data > Pelanggan (hanya tampil & cari).
-- **Akun Discord per order**: identitas pelanggan tetap nomor WhatsApp; Discord hanya jalur komunikasi yang bisa berganti.
+- **Kontak pelanggan** = identitas pelanggan: nomor WhatsApp **atau** email di `tb_customer.contact_value` (UNIQUE), `contact_type` (`whatsapp` / `email`) ditentukan otomatis. Normalisasi satu tempat di `src/lib/contact.ts`, dipakai input order dan cek pesanan: berisi `@` → email valid, huruf kecil; selain itu nomor HP → hanya digit, awalan `62` → `0`, awalan `8` → `08`, panjang 10–14 digit.
+- **Akun Discord per order**: identitas pelanggan tetap kontaknya (WhatsApp/email); Discord hanya jalur komunikasi yang bisa berganti.
   - Akun Discord disimpan di `tb_order` (`discord_user_id`, `discord_username`). `tb_customer.discord_id` hanya nilai default (akun yang terakhir dipakai), tidak UNIQUE.
   - Satu order memakai satu akun Discord untuk semua tiket akun game-nya. Tiket dibuat untuk `tb_order.discord_user_id`.
   - Input order: Discord terisi otomatis dari default pelanggan dan bisa diganti. Checkbox "Jadikan akun Discord utama pelanggan" (default aktif) memperbarui `tb_customer` dalam transaksi yang sama. Pelanggan baru langsung memakai akun order sebagai default; Discord yang dikosongkan tidak menghapus default.
@@ -84,10 +85,10 @@ database/db_toko_joki.sql
 ## Fitur dan urutan pengerjaan
 Prioritas pertama:
 1. Admin – Master data: game & patch, kategori (pohon), produk, isi paket, rolling patch.
-2. Admin – Input order & pembayaran: pelanggan (cari via no WA), banyak akun per order, item (harga manual, qty hari, paket dipecah), total, estimasi, upload bukti.
+2. Admin – Input order & pembayaran: pelanggan (cari via nomor WhatsApp / email), banyak akun per order, item (harga manual, qty hari, paket dipecah), total, estimasi, upload bukti.
 3. Admin – Log progres: kalender per item `duration`.
 4. Publik – Pricelist dari `view_active_pricelist` + kalkulator simulasi harga (hanya di browser).
-5. Publik – Cek pesanan dengan kode order + nomor WA (keduanya harus cocok), dengan rate limit.
+5. Publik – Cek pesanan dengan kode order + nomor WhatsApp / email (keduanya harus cocok), dengan rate limit.
 
 Menyusul: dashboard owner (grafik harian/bulanan, pesanan terbaru, produk terlaris), tiket Discord, cron retensi bukti, laporan tugas kuliah.
 

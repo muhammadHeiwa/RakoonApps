@@ -7,30 +7,30 @@ import { checkOrder, type OrderCheckResult } from "@/server/services/order-check
 
 export type OrderCheckState = {
   error?: string;
-  fieldErrors?: { orderCode?: string; whatsappNumber?: string };
+  fieldErrors?: { orderCode?: string; contact?: string };
   result?: OrderCheckResult;
-  /** Kode yang dicari, untuk mengisi ulang form (nomor WA tidak dikembalikan). */
+  /** Kode yang dicari, untuk mengisi ulang form (kontak tidak dikembalikan). */
   orderCode?: string;
 };
 
-// Rate limit hanya menghitung pencarian GAGAL (kode/WA tidak cocok).
+// Rate limit hanya menghitung pencarian GAGAL (kode/kontak tidak cocok).
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_PER_IP = 10;
-const MAX_FAILED_PER_CODE = 5; // melindungi satu kode dari tebakan WA dari banyak IP
+const MAX_FAILED_PER_CODE = 5; // melindungi satu kode dari tebakan kontak dari banyak IP
 
-const NOT_FOUND = "Pesanan tidak ditemukan. Periksa kembali kode order dan nomor WhatsApp yang dipakai saat memesan.";
+const NOT_FOUND = "Pesanan tidak ditemukan. Periksa kembali kode order dan nomor WhatsApp / email yang dipakai saat memesan.";
 
 export async function checkOrderAction(_prev: OrderCheckState, formData: FormData): Promise<OrderCheckState> {
   const rawCode = String(formData.get("orderCode") ?? "").slice(0, 40);
   const parsed = orderCheckSchema.safeParse({
     orderCode: rawCode,
-    whatsappNumber: String(formData.get("whatsappNumber") ?? ""),
+    contact: String(formData.get("contact") ?? ""),
   });
   if (!parsed.success) {
     const fieldErrors: OrderCheckState["fieldErrors"] = {};
     for (const issue of parsed.error.issues) {
       const field = issue.path[0];
-      if ((field === "orderCode" || field === "whatsappNumber") && !fieldErrors[field]) fieldErrors[field] = issue.message;
+      if ((field === "orderCode" || field === "contact") && !fieldErrors[field]) fieldErrors[field] = issue.message;
     }
     return { fieldErrors, orderCode: rawCode };
   }
@@ -46,7 +46,7 @@ export async function checkOrderAction(_prev: OrderCheckState, formData: FormDat
     };
   }
 
-  const result = await checkOrder(parsed.data);
+  const result = await checkOrder({ orderCode: parsed.data.orderCode, contact: parsed.data.contact.value });
   if (!result) {
     hitRateLimit(ipKey, WINDOW_MS);
     hitRateLimit(codeKey, WINDOW_MS);

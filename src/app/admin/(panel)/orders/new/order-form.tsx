@@ -38,7 +38,7 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
     resolver: zodResolver(createOrderSchema),
     defaultValues: {
       gameId: String(games[0]?.gameId ?? ""),
-      customer: { whatsappNumber: "", customerName: "", tiktokUsername: "" },
+      customer: { contact: "", customerName: "", tiktokUsername: "" },
       discordUserId: "",
       discordUsername: "",
       setDiscordAsDefault: true,
@@ -61,15 +61,15 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
   const total = subtotals.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 
   const lookupCustomer = () => {
-    const whatsapp = form.getValues("customer.whatsappNumber");
-    if (!whatsapp.trim()) return;
+    const contact = form.getValues("customer.contact");
+    if (!contact.trim()) return;
     startLookup(async () => {
-      const result = await findCustomerAction(whatsapp);
+      const result = await findCustomerAction(contact);
       if (!result.ok) {
-        form.setError("customer.whatsappNumber", { type: "server", message: result.error });
+        form.setError("customer.contact", { type: "server", message: result.error });
         return;
       }
-      form.clearErrors("customer.whatsappNumber");
+      form.clearErrors("customer.contact");
       if (result.data) {
         form.setValue("customer.customerName", result.data.customerName);
         form.setValue("customer.tiktokUsername", result.data.tiktokUsername ?? "");
@@ -129,18 +129,21 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
           <CardHeader>
             <CardTitle>Pelanggan</CardTitle>
             <CardDescription>
-              Cari lewat nomor WhatsApp. Akun Discord disimpan per order dan terisi dari akun utama pelanggan; ganti bila pelanggan memakai akun lain.
+              Cari lewat nomor WhatsApp atau email. Akun Discord disimpan per order dan terisi dari akun utama pelanggan; ganti bila pelanggan memakai akun lain.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
-            <FormField label="Nomor WhatsApp" htmlFor="wa" error={errors.customer?.whatsappNumber?.message}>
+            <FormField label="Nomor WhatsApp / Email" htmlFor="contact" error={errors.customer?.contact?.message}>
               <div className="flex gap-2">
                 <Input
-                  id="wa"
-                  inputMode="tel"
-                  placeholder="081234567890"
-                  aria-invalid={!!errors.customer?.whatsappNumber}
-                  {...form.register("customer.whatsappNumber", {
+                  id="contact"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={100}
+                  placeholder="081234567890 atau nama@email.com"
+                  aria-invalid={!!errors.customer?.contact}
+                  {...form.register("customer.contact", {
                     onChange: () => customer.status !== "unknown" && setCustomer({ status: "unknown" }),
                     onBlur: lookupCustomer,
                   })}
@@ -160,7 +163,7 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
                   <UserPlusIcon className="size-4" /> Pelanggan baru
                 </p>
               ) : (
-                <p className="py-2 text-sm text-muted-foreground">{lookupPending ? "Mencari..." : "Isi nomor WA lalu cari."}</p>
+                <p className="py-2 text-sm text-muted-foreground">{lookupPending ? "Mencari..." : "Isi nomor WhatsApp / email lalu cari."}</p>
               )}
             </div>
             {customer.status !== "found" ? (

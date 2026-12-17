@@ -35,17 +35,18 @@ export function OrderCheckForm() {
                 className="h-11 uppercase"
               />
             </FormField>
-            <FormField label="Nomor WhatsApp" htmlFor="whatsappNumber" error={state.fieldErrors?.whatsappNumber}>
+            <FormField label="Nomor WhatsApp / Email" htmlFor="contact" error={state.fieldErrors?.contact}>
               <Input
-                id="whatsappNumber"
-                name="whatsappNumber"
-                type="tel"
-                inputMode="tel"
-                placeholder="08xxxxxxxxxx"
-                autoComplete="tel"
-                maxLength={30}
+                id="contact"
+                name="contact"
+                type="text"
+                placeholder="08xxxxxxxxxx atau nama@email.com"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={100}
                 required
-                aria-invalid={state.fieldErrors?.whatsappNumber ? true : undefined}
+                aria-invalid={state.fieldErrors?.contact ? true : undefined}
                 className="h-11"
               />
             </FormField>

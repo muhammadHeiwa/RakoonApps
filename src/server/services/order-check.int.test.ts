@@ -9,8 +9,8 @@ afterAll(async () => {
 });
 
 describe("checkOrder", () => {
-  it("kode + WA cocok -> data order per akun, tanpa nomor WA", async () => {
-    const result = await checkOrder({ orderCode: " krd20261205001anb9p ", whatsappNumber: "+62 812-3456-7890" });
+  it("kode + WA cocok -> data order per akun, tanpa kontak", async () => {
+    const result = await checkOrder({ orderCode: " krd20261205001anb9p ", contact: "+62 812-3456-7890" });
     expect(result).toMatchObject({
       orderCode: "KRD20261205001ANB9P",
       orderDate: "2026-12-05 10:00:00",
@@ -22,15 +22,23 @@ describe("checkOrder", () => {
     expect(JSON.stringify(result)).not.toContain("081234567890");
   });
 
+  it("kode + email cocok (huruf besar/kecil tidak berpengaruh), tanpa email di hasil", async () => {
+    const result = await checkOrder({ orderCode: "KRD20261210001QX7TM", contact: "  Sinta.HSR@Example.COM " });
+    expect(result?.orderCode).toBe("KRD20261210001QX7TM");
+    expect(JSON.stringify(result)).not.toContain("sinta.hsr@example.com");
+  });
+
   it("salah satu tidak cocok -> null (tanpa membedakan penyebab)", async () => {
-    // WA milik pelanggan lain
-    expect(await checkOrder({ orderCode: "KRD20261205001ANB9P", whatsappNumber: "081298765432" })).toBeNull();
+    // kontak milik pelanggan lain
+    expect(await checkOrder({ orderCode: "KRD20261205001ANB9P", contact: "sinta.hsr@example.com" })).toBeNull();
+    expect(await checkOrder({ orderCode: "KRD20261210001QX7TM", contact: "081234567890" })).toBeNull();
     // kode tidak ada
-    expect(await checkOrder({ orderCode: "KRD20261205009AAAAA", whatsappNumber: "081234567890" })).toBeNull();
+    expect(await checkOrder({ orderCode: "KRD20261205009AAAAA", contact: "081234567890" })).toBeNull();
   });
 
   it("format salah ditolak validasi", async () => {
-    await expect(checkOrder({ orderCode: "KRD123", whatsappNumber: "081234567890" })).rejects.toThrow("Format kode order");
-    await expect(checkOrder({ orderCode: "KRD20261205001ANB9P", whatsappNumber: "12" })).rejects.toThrow("WhatsApp");
+    await expect(checkOrder({ orderCode: "KRD123", contact: "081234567890" })).rejects.toThrow("Format kode order");
+    await expect(checkOrder({ orderCode: "KRD20261205001ANB9P", contact: "12" })).rejects.toThrow("10–14 digit");
+    await expect(checkOrder({ orderCode: "KRD20261205001ANB9P", contact: "sinta@" })).rejects.toThrow("Email tidak valid");
   });
 });

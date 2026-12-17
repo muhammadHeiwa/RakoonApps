@@ -6,6 +6,8 @@ export const ORDER_STATUSES = ["pending_payment", "paid", "in_progress", "comple
 export const DETAIL_STATUSES = ["queued", "in_progress", "completed", "cancelled"] as const;
 export const PAYMENT_METHODS = ["qris", "bank_transfer"] as const;
 export const PROGRESS_STATUSES = ["done", "missed"] as const;
+export const CONTACT_TYPES = ["whatsapp", "email"] as const;
+export type ContactType = (typeof CONTACT_TYPES)[number];
 
 export type ServiceType = (typeof SERVICE_TYPES)[number];
 export type Unit = (typeof UNITS)[number];
