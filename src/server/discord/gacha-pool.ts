@@ -109,7 +109,7 @@ export const GACHA_POOL: readonly GachaPrize[] = [
   },
   {
     name: "ADAM ALTEREGO YANG TERSEMBUNYI",
-    imageUrl: "1OnovfKPamHrDybes3DHDTsOHOlsrOcNQ",
+    imageUrl: "https://drive.google.com/uc?export=view&id=1fGFxApVHQGjZRffTHmvt_CKXM91iVW0V",
     rarity: "epic",
     description: "Konon saat kamu bertemu dengannya, IQ kamu mines 1",
     chance: 0.0010,
@@ -218,5 +218,26 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     rarity: "common",
     description: "Ente yakin ini caelus?",
     chance: 15,
+  },
+  {
+    name: "BRIGEZ ABADI",
+    imageUrl: "https://media.discordapp.net/attachments/1497515652511043594/1583363006698496040/g20xvbf7h7.png?ex=6b261d36&is=6b24cbb6&hm=46d1687eb41405842948c16d1164916327a78118293c3be9b4b1a9e6435a8a4f&format=webp&quality=lossless",
+    rarity: "common",
+    description: "Abang-abangan aseli Bandung, member wajib sungkem kalo lewat!",
+    chance: 10,
+  },
+  {
+    name: "TIDOR PUN SEDAP NI!",
+    imageUrl: "https://media.discordapp.net/attachments/1497515652511043594/1583363005754638468/a9m94atjvr.png?ex=6b261d36&is=6b24cbb6&hm=ae1559205d9acb3ffa5c621599d66583dd07cdc2bb86915b50c46939cfa95536&format=webp&quality=lossless",
+    rarity: "common",
+    description: "Kapi tidur, besok skem orang lagi",
+    chance: 10,
+  },
+  {
+    name: "TERTANGKAP KAMU!",
+    imageUrl: "https://media.discordapp.net/attachments/1497515652511043594/1583363007633694730/27fpc90t4a.png?ex=6b261d36&is=6b24cbb6&hm=f7eb58f33ef1b5bee74b3ba87d2a69617ecc1db82c49e25528b12e314029d5ad&format=webp&quality=lossless",
+    rarity: "common",
+    description: "Tante tante anaknya nonton vkp tante",
+    chance: 10,
   },
 ];
