@@ -168,7 +168,7 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     imageUrl: "https://drive.google.com/uc?export=view&id=1DSVXivc8d9c_YGtdssv3WE8DfDS9Q6Q7",
     rarity: "secret",
     description: "Sosok bijaksana yang hanya muncul untuk orang-orang terpilih!",
-    chance: 0.00000000000000000000000000000001,
+    chance: 0.00000000000000001,
   },
   {
     name: "KOCOK KOCOK WANGI",
