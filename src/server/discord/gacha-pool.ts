@@ -3,7 +3,11 @@
  *
  * Cara menambah: salin satu baris contoh, lalu isi:
  * - `name`        : judul hadiah.
- * - `imageUrl`    : link LANGSUNG ke file gambar https (.png / .jpg / .gif / .webp), bukan halaman Google Drive.
+ * - `imageUrl`    : gambar .png / .jpg / .webp / .gif (GIF tetap bergerak di Discord). Dua pilihan:
+ *                   1. (disarankan) file di folder `public/gacha/` website ini, tulis "/gacha/nama-file.gif".
+ *                      Link lengkap dibentuk dari DOMAIN_URL; ikut terdeploy bersama aplikasi.
+ *                   2. link https LANGSUNG ke file gambar di hosting lain. Link Google Drive sering gagal
+ *                      tampil / GIF tidak bergerak, jadi hindari.
  * - `rarity`      : (opsional, bawaan "common") salah satu kunci GACHA_RARITIES di bawah.
  * - `description` : (opsional) teks deskripsi hadiah, maks ±1000 karakter.
  * - `chance`      : (opsional, bawaan 1) bobot peluang, angka > 0, boleh desimal. Bukan persen dan tidak
@@ -12,6 +16,12 @@
  *
  * Setelah diubah, deploy ulang (tidak perlu daftar ulang command).
  */
+
+/**
+ * Jeda per user antar tarikan /gacha, dalam detik (0 = tanpa cooldown).
+ * Disimpan di memori proses: ter-reset bila aplikasi di-restart / deploy ulang.
+ */
+export const GACHA_COOLDOWN_SECONDS = 60;
 
 /**
  * Tingkatan rarity: label, jumlah bintang, dan warna garis embed (angka hex 0xRRGGBB).

@@ -1,8 +1,21 @@
 /** Tes /gacha: pilihan berbobot (chance), daftar kosong, dan isi GACHA_POOL valid. */
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatPercent } from "@/lib/format";
 import { GACHA_POOL, GACHA_RARITIES } from "./gacha-pool";
-import { cryptoRandom, GACHA_EMPTY, gachaCommand, pickPrize, prizeWeight, rarityOf } from "./handlers/gacha";
+import {
+  cooldownMessage,
+  createCooldown,
+  cryptoRandom,
+  GACHA_EMPTY,
+  gachaCommand,
+  gachaPrecheck,
+  pickPrize,
+  prizeImageUrl,
+  prizeWeight,
+  rarityOf,
+} from "./handlers/gacha";
 import { LIMIT } from "./handlers/shared";
 
 const rare = {
@@ -49,7 +62,7 @@ describe("pickPrize", () => {
 
 describe("gachaCommand", () => {
   it("embed: rarity, judul, deskripsi, pemanggil, peluang, gambar, warna rarity", () => {
-    const reply = gachaCommand({ userId: "444444444444444444" }, pool, () => 0);
+    const reply = gachaCommand({ userId: "444444444444444444", domainUrl: null }, pool, () => 0);
     expect(reply.embeds![0]).toMatchObject({
       author: { name: "★★★★★★ Legendary" },
       title: "Langka",
@@ -61,7 +74,7 @@ describe("gachaCommand", () => {
   });
 
   it("tanpa rarity/deskripsi: common dan hanya baris pemanggil", () => {
-    const reply = gachaCommand({ userId: "1" }, pool, () => 0.5);
+    const reply = gachaCommand({ userId: "1", domainUrl: null }, pool, () => 0.5);
     expect(reply.embeds![0]).toMatchObject({
       author: { name: "★ Common" },
       title: "Biasa",
@@ -71,15 +84,19 @@ describe("gachaCommand", () => {
   });
 
   it("daftar kosong atau semua chance 0 -> pesan belum disiapkan", () => {
-    expect(gachaCommand({ userId: "1" }, [])).toEqual({ content: GACHA_EMPTY });
-    expect(gachaCommand({ userId: "1" }, [{ ...rare, chance: 0 }])).toEqual({ content: GACHA_EMPTY });
+    expect(gachaCommand({ userId: "1", domainUrl: null }, [])).toEqual({ content: GACHA_EMPTY });
+    expect(gachaCommand({ userId: "1", domainUrl: null }, [{ ...rare, chance: 0 }])).toEqual({ content: GACHA_EMPTY });
   });
 
-  it("GACHA_POOL: nama terisi, URL gambar https, chance angka > 0", () => {
+  it("GACHA_POOL: nama terisi, gambar https atau file public/ yang ada, chance angka > 0", () => {
     for (const prize of GACHA_POOL) {
       expect(prize.name.trim().length).toBeGreaterThan(0);
       expect(prize.name.length).toBeLessThanOrEqual(LIMIT.title);
-      expect(new URL(prize.imageUrl).protocol).toBe("https:");
+      if (prize.imageUrl.startsWith("/")) {
+        expect(existsSync(path.join("public", prize.imageUrl)), `file public${prize.imageUrl} tidak ada`).toBe(true);
+      } else {
+        expect(URL.canParse(prize.imageUrl) && new URL(prize.imageUrl).protocol, `imageUrl "${prize.name}"`).toBe("https:");
+      }
       if (prize.chance !== undefined) expect(prizeWeight(prize)).toBeGreaterThan(0);
       if (prize.rarity !== undefined) expect(Object.hasOwn(GACHA_RARITIES, prize.rarity)).toBe(true);
       expect(rarityOf(prize)).toBeDefined();
@@ -92,5 +109,42 @@ describe("formatPercent", () => {
     expect(formatPercent(10)).toBe("10%");
     expect(formatPercent(2.5)).toBe("2,5%");
     expect(formatPercent(100 / 3)).toBe("33,33%");
+  });
+});
+
+describe("gambar hadiah", () => {
+  it("path lokal /gacha/... memakai DOMAIN_URL; https apa adanya", () => {
+    expect(prizeImageUrl("/gacha/kira.gif", "https://toko.example.id")).toBe("https://toko.example.id/gacha/kira.gif");
+    expect(prizeImageUrl("/gacha/kira.gif", null)).toBeNull();
+    expect(prizeImageUrl("https://cdn.contoh.com/a.gif", null)).toBe("https://cdn.contoh.com/a.gif");
+  });
+
+  it("embed tanpa gambar bila path lokal tapi DOMAIN_URL kosong", () => {
+    const local = [{ name: "Lokal", imageUrl: "/gacha/kira.gif" }];
+    expect(gachaCommand({ userId: "1", domainUrl: null }, local, () => 0).embeds![0]!.image).toBeUndefined();
+    expect(gachaCommand({ userId: "1", domainUrl: "https://toko.example.id" }, local, () => 0).embeds![0]!.image).toEqual({
+      url: "https://toko.example.id/gacha/kira.gif",
+    });
+  });
+});
+
+describe("cooldown per user", () => {
+  it("tarikan kedua sebelum waktunya ditolak; user lain dan setelah jeda boleh", () => {
+    const cooldown = createCooldown(60);
+    const t0 = 1_800_000_000_000;
+    expect(gachaPrecheck({ userId: "A" }, t0, cooldown)).toBeNull();
+    expect(gachaPrecheck({ userId: "A" }, t0 + 59_000, cooldown)).toEqual({ content: cooldownMessage(t0 + 60_000) });
+    expect(gachaPrecheck({ userId: "B" }, t0 + 1_000, cooldown)).toBeNull();
+    expect(gachaPrecheck({ userId: "A" }, t0 + 60_000, cooldown)).toBeNull();
+  });
+
+  it("pesan memakai timestamp relatif Discord", () => {
+    expect(cooldownMessage(1_800_000_060_000)).toContain("<t:1800000060:R>");
+  });
+
+  it("0 detik = tanpa cooldown", () => {
+    const cooldown = createCooldown(0);
+    expect(cooldown.take("A", 0)).toBeNull();
+    expect(cooldown.take("A", 0)).toBeNull();
   });
 });

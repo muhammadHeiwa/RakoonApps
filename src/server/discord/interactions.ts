@@ -12,7 +12,7 @@ import { z } from "zod";
 import { todayJakarta } from "@/lib/format";
 import { COMMAND, OPTION, type CommandName } from "./commands";
 import { checkOrderCommand } from "./handlers/cek-pesanan";
-import { gachaCommand } from "./handlers/gacha";
+import { gachaCommand, gachaPrecheck } from "./handlers/gacha";
 import { pricelistAutocomplete, pricelistCommand } from "./handlers/pricelist";
 import { progressCommand } from "./handlers/progres";
 import type { CommandContext, CommandReply } from "./handlers/shared";
@@ -55,13 +55,21 @@ const interactionSchema = z.object({
 });
 type Interaction = z.infer<typeof interactionSchema>;
 
-type CommandSpec = { ephemeral: boolean; run: (ctx: CommandContext) => Promise<CommandReply> };
+type CommandSpec = {
+  ephemeral: boolean;
+  run: (ctx: CommandContext) => Promise<CommandReply>;
+  /**
+   * Opsional, sinkron & tanpa DB: dijalankan sebelum defer. Mengembalikan balasan → dikirim langsung
+   * (type 4, ephemeral) dan command tidak dijalankan (mis. cooldown /gacha).
+   */
+  precheck?: (ctx: CommandContext, nowMs: number) => CommandReply | null;
+};
 const COMMANDS: Record<CommandName, CommandSpec> = {
   [COMMAND.checkOrder]: { ephemeral: true, run: checkOrderCommand },
   [COMMAND.pricelist]: { ephemeral: false, run: pricelistCommand },
   [COMMAND.progress]: { ephemeral: true, run: progressCommand },
   // Mini game tanpa database; publik supaya hasilnya terlihat di channel.
-  [COMMAND.gacha]: { ephemeral: false, run: async (ctx) => gachaCommand(ctx) },
+  [COMMAND.gacha]: { ephemeral: false, run: async (ctx) => gachaCommand(ctx), precheck: gachaPrecheck },
 };
 const isCommandName = (name: string): name is CommandName => Object.hasOwn(COMMANDS, name);
 
@@ -70,7 +78,7 @@ export type InteractionLog = {
   kind: "command" | "autocomplete" | "rejected";
   command: string | null;
   userId: string | null;
-  result: "ok" | "error" | "invalid_signature" | "not_configured" | "wrong_guild" | "unknown_command";
+  result: "ok" | "error" | "invalid_signature" | "not_configured" | "wrong_guild" | "unknown_command" | "cooldown";
   ms: number;
   /** Nama error saja (tanpa pesan/isi), untuk diagnosis. */
   error?: string;
@@ -170,6 +178,16 @@ export async function handleInteraction(request: InteractionRequest, deps: Inter
     today: (deps.today ?? todayJakarta)(),
     domainUrl: env.DOMAIN_URL?.trim() || null,
   };
+
+  const blocked = spec.precheck?.(ctx, nowMs());
+  if (blocked) {
+    finish("command", "cooldown");
+    return Response.json({
+      type: ResponseType.ChannelMessage,
+      data: { content: blocked.content ?? "", embeds: blocked.embeds ?? [], flags: EPHEMERAL, allowed_mentions: NO_MENTIONS },
+    });
+  }
+
   const token = interaction.token;
   const fetchImpl = deps.fetchImpl ?? fetch;
 

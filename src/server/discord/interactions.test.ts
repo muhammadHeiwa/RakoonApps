@@ -125,6 +125,14 @@ describe("handleInteraction", () => {
     const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(init.body as string).allowed_mentions).toEqual({ parse: [] });
     expect(logs.at(-1)).toMatchObject({ command: "gacha", result: "ok" });
+
+    // tarikan kedua user yang sama: langsung ditolak (ephemeral), tanpa pekerjaan lanjutan
+    const again = await handleInteraction(signedRequest(command("gacha")), deps);
+    const body = await again.json();
+    expect(body).toMatchObject({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] } } });
+    expect(body.data.content).toContain("Coba lagi <t:");
+    expect(tasks).toHaveLength(1);
+    expect(logs.at(-1)).toMatchObject({ command: "gacha", result: "cooldown" });
   });
 
   it("log tidak memuat body, opsi, atau token interaksi", async () => {
