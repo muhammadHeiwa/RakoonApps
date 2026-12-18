@@ -256,7 +256,7 @@ export const GACHA_POOL: readonly GachaPrize[] = [
   },
   {
     name: "AKHHHH JIMIHHHH!",
-    imageUrl: "https://drive.google.com/uc?export=view&id=https://drive.google.com/file/d/1vVXV_7HBdNEowmPphOf1ZjSo0B7TwMQB/view?usp=drive_link",
+    imageUrl: "https://drive.google.com/file/d/1vVXV_7HBdNEowmPphOf1ZjSo0B7TwMQB/view?usp=drive_link",
     rarity: "rare",
     description: "Penampakan aseli musuh abadi Adudu",
     chance: 1.14,
@@ -400,5 +400,19 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     rarity: "epic",
     description: "Rumahnya beda pondasi, jadi lol gua jir",
     chance: 1.018,
+  },
+  {
+    name: "SENYUMKU MENJADI PULSA!",
+    imageUrl: "https://drive.google.com/uc?export=view&id=1CTncf_6gWTLjjSfDI_HHMOQyxGTQHWdo",
+    rarity: "rare",
+    description: "Musuhnya boboboy cabang jawa",
+    chance: 4.018,
+  },
+  {
+    name: "BOBOBOY ELEMENT INDO!",
+    imageUrl: "https://drive.google.com/uc?export=view&id=11TCk1dlUW9x_jKYIDbpG_Mgp6rVa1cfM",
+    rarity: "rare",
+    description: "Boboboy cabang jawa, musuhnya yang pala lonjong",
+    chance: 4.018,
   },
 ];
