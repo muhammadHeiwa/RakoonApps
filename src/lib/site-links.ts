@@ -1,5 +1,5 @@
 /**
- * Link kontak & komunitas yang tampil di footer halaman publik.
+ * Link kontak & komunitas di halaman publik (footer; kontak admin juga dipakai tombol pesan di simulasi).
  * Ubah di sini saja bila akun/undangan berganti.
  */
 export type SiteLink = { label: string; handle: string; href: string };

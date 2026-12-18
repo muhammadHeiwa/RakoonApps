@@ -1,12 +1,13 @@
 "use client";
 
-import { CopyIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CopyIcon, MessageCircleIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { buildSummaryText, centsToRupiah, qtyRange, unitLabel, type SimProduct, type SimResult } from "@/lib/simulator";
+import { ADMIN_CONTACT } from "@/lib/site-links";
 
 export function SimulatorPanel({
   gameName,
@@ -28,6 +29,18 @@ export function SimulatorPanel({
     } catch {
       toast.error("Gagal menyalin. Salin rincian secara manual.");
     }
+  };
+
+  /** Discord tidak mendukung pesan terisi otomatis lewat link, jadi pesanan disalin dulu lalu chat admin dibuka. */
+  const orderViaDiscord = async () => {
+    try {
+      await navigator.clipboard.writeText(`Halo admin, saya mau pesan:\n\n${buildSummaryText(gameName, result)}`);
+    } catch {
+      toast.error("Gagal menyalin pesanan. Salin rincian secara manual, lalu buka chat admin.");
+      return;
+    }
+    toast.success("Pesanan disalin. Tempel di chat admin Discord.");
+    window.open(ADMIN_CONTACT.href, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -85,7 +98,23 @@ export function SimulatorPanel({
         </div>
 
         <div className="flex flex-col gap-2">
-          <Button size="lg" onClick={copy} disabled={result.rows.length === 0}>
+          <Button size="lg" onClick={orderViaDiscord} disabled={result.rows.length === 0}>
+            <MessageCircleIcon /> Pesan lewat Discord
+          </Button>
+          {result.rows.length > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Daftar pesanan disalin otomatis, tinggal tempel di chat. Discord tidak terbuka?{" "}
+              <a
+                href={ADMIN_CONTACT.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-primary underline underline-offset-2"
+              >
+                Buka chat admin
+              </a>
+            </p>
+          ) : null}
+          <Button variant="outline" size="lg" onClick={copy} disabled={result.rows.length === 0}>
             <CopyIcon /> Salin ringkasan
           </Button>
           <Button variant="outline" size="lg" onClick={onClear} disabled={result.rows.length === 0}>
