@@ -112,7 +112,7 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     imageUrl: "https://drive.google.com/uc?export=view&id=1fGFxApVHQGjZRffTHmvt_CKXM91iVW0V",
     rarity: "epic",
     description: "Konon saat kamu bertemu dengannya, IQ kamu mines 1",
-    chance: 0.0010,
+    chance: 3.0010,
   },
   {
     name: "SO IMUT LU MINT",
@@ -191,13 +191,13 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     description: "Dua sosok yang tidak mungkin terpisahkan oleh burung",
     chance: 0.676767,
   },
-  // {
-  //   name: "SENAM TIRAMISU",
-  //   imageUrl: "https://drive.google.com/uc?export=view&id=1ZOam2q6aXtGbQGpJfBIb7DEgs5B3YyUT",
-  //   rarity: "uncommon",
-  //   description: "Tarian pemanggil api!",
-  //   chance: 25,
-  // },
+  {
+    name: "SENAM TIRAMISU",
+    imageUrl: "https://drive.google.com/uc?export=view&id=1ZOam2q6aXtGbQGpJfBIb7DEgs5B3YyUT",
+    rarity: "uncommon",
+    description: "Tarian pemanggil api!",
+    chance: 25,
+  },
   {
     name: "NICO NICO NIIII",
     imageUrl: "https://drive.google.com/uc?export=view&id=124zEK0EoQ3N_rPxr8SUH2g66uQdJHwiP",
@@ -208,7 +208,7 @@ export const GACHA_POOL: readonly GachaPrize[] = [
   {
     name: "MAID FAV",
     imageUrl: "https://drive.google.com/uc?export=view&id=1uudbR3SmDaONXLqbUrjGQ2YySQl30gYV",
-    rarity: "epic",
+    rarity: "mythic",
     description: "Maidnya acu!",
     chance: 0.00215,
   },
