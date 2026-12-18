@@ -6,8 +6,8 @@
  */
 import { randomInt } from "node:crypto";
 import { formatPercent } from "@/lib/format";
-import { GACHA_POOL, type GachaPrize } from "../gacha-pool";
-import { EMBED_COLOR, FOOTER, LIMIT, truncate, type CommandContext, type CommandReply } from "./shared";
+import { GACHA_POOL, GACHA_RARITIES, type GachaPrize } from "../gacha-pool";
+import { FOOTER, LIMIT, truncate, type CommandContext, type CommandReply } from "./shared";
 
 export const GACHA_EMPTY = "Hadiah gacha belum disiapkan. Coba lagi nanti ya!";
 
@@ -38,6 +38,23 @@ export function pickPrize(pool: readonly GachaPrize[], random: () => number): { 
   return { prize: last!, percent: (prizeWeight(last!) / total) * 100 };
 }
 
+/** Batas deskripsi hadiah di embed (sisa ruang untuk baris pemanggil). */
+const PRIZE_DESCRIPTION_MAX = 1000;
+
+/** Info rarity hadiah; rarity kosong/tidak dikenal → common. */
+export function rarityOf(prize: GachaPrize) {
+  const key = prize.rarity && Object.hasOwn(GACHA_RARITIES, prize.rarity) ? prize.rarity : "common";
+  return GACHA_RARITIES[key];
+}
+
+/** "★★★★ Legendary" */
+export const rarityLabel = (rarity: { label: string; stars: number }) => `${"★".repeat(rarity.stars)} ${rarity.label}`;
+
+/**
+ * Embed hasil gacha:
+ *   rarity (baris kecil di atas) → judul → deskripsi hadiah → siapa yang mendapat → Peluang → gambar.
+ * Warna garis embed mengikuti rarity.
+ */
 export function gachaCommand(
   ctx: Pick<CommandContext, "userId">,
   pool: readonly GachaPrize[] = GACHA_POOL,
@@ -46,14 +63,18 @@ export function gachaCommand(
   const result = pickPrize(pool, random);
   if (!result) return { content: GACHA_EMPTY };
   const { prize, percent } = result;
+  const rarity = rarityOf(prize);
+  const description = prize.description?.trim();
+  const winner = `<@${ctx.userId}> mendapatkan hadiah ini!`;
   return {
     embeds: [
       {
+        author: { name: rarityLabel(rarity) },
         title: truncate(prize.name, LIMIT.title),
-        description: `<@${ctx.userId}> menarik gacha dan mendapatkan **${prize.name}**!`,
+        description: description ? `${truncate(description, PRIZE_DESCRIPTION_MAX)}\n\n${winner}` : winner,
         fields: [{ name: "Peluang", value: formatPercent(percent), inline: true }],
         image: { url: prize.imageUrl },
-        color: EMBED_COLOR,
+        color: rarity.color,
         footer: FOOTER,
       },
     ],

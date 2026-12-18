@@ -1,11 +1,17 @@
 /** Tes /gacha: pilihan berbobot (chance), daftar kosong, dan isi GACHA_POOL valid. */
 import { describe, expect, it } from "vitest";
 import { formatPercent } from "@/lib/format";
-import { GACHA_POOL } from "./gacha-pool";
-import { cryptoRandom, GACHA_EMPTY, gachaCommand, pickPrize, prizeWeight } from "./handlers/gacha";
+import { GACHA_POOL, GACHA_RARITIES } from "./gacha-pool";
+import { cryptoRandom, GACHA_EMPTY, gachaCommand, pickPrize, prizeWeight, rarityOf } from "./handlers/gacha";
 import { LIMIT } from "./handlers/shared";
 
-const rare = { name: "Langka", imageUrl: "https://contoh.com/langka.png", chance: 1 };
+const rare = {
+  name: "Langka",
+  imageUrl: "https://contoh.com/langka.png",
+  rarity: "legendary" as const,
+  description: "Hanya untuk yang beruntung!",
+  chance: 1,
+};
 const common = { name: "Biasa", imageUrl: "https://contoh.com/biasa.png", chance: 9 };
 const pool = [rare, common];
 
@@ -42,14 +48,26 @@ describe("pickPrize", () => {
 });
 
 describe("gachaCommand", () => {
-  it("mengirim gambar hadiah terpilih, peluangnya, dan menyebut pemanggil", () => {
+  it("embed: rarity, judul, deskripsi, pemanggil, peluang, gambar, warna rarity", () => {
     const reply = gachaCommand({ userId: "444444444444444444" }, pool, () => 0);
     expect(reply.embeds![0]).toMatchObject({
+      author: { name: "★★★★★★ Legendary" },
       title: "Langka",
-      image: { url: "https://contoh.com/langka.png" },
+      description: "Hanya untuk yang beruntung!\n\n<@444444444444444444> mendapatkan hadiah ini!",
       fields: [{ name: "Peluang", value: "10%", inline: true }],
+      image: { url: "https://contoh.com/langka.png" },
+      color: GACHA_RARITIES.legendary.color,
     });
-    expect(reply.embeds![0]!.description).toContain("<@444444444444444444>");
+  });
+
+  it("tanpa rarity/deskripsi: common dan hanya baris pemanggil", () => {
+    const reply = gachaCommand({ userId: "1" }, pool, () => 0.5);
+    expect(reply.embeds![0]).toMatchObject({
+      author: { name: "★ Common" },
+      title: "Biasa",
+      description: "<@1> mendapatkan hadiah ini!",
+      color: GACHA_RARITIES.common.color,
+    });
   });
 
   it("daftar kosong atau semua chance 0 -> pesan belum disiapkan", () => {
@@ -63,6 +81,8 @@ describe("gachaCommand", () => {
       expect(prize.name.length).toBeLessThanOrEqual(LIMIT.title);
       expect(new URL(prize.imageUrl).protocol).toBe("https:");
       if (prize.chance !== undefined) expect(prizeWeight(prize)).toBeGreaterThan(0);
+      if (prize.rarity !== undefined) expect(Object.hasOwn(GACHA_RARITIES, prize.rarity)).toBe(true);
+      expect(rarityOf(prize)).toBeDefined();
     }
   });
 });
