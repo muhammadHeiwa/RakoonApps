@@ -117,6 +117,16 @@ describe("handleInteraction", () => {
     expect(await response.json()).toEqual({ type: 5, data: {} });
   });
 
+  it("/gacha publik: deferred tanpa flag ephemeral, balasan tanpa ping", async () => {
+    const { tasks, logs, fetchImpl, deps } = setup();
+    const response = await handleInteraction(signedRequest(command("gacha")), deps);
+    expect(await response.json()).toEqual({ type: 5, data: {} });
+    await tasks[0]!();
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string).allowed_mentions).toEqual({ parse: [] });
+    expect(logs.at(-1)).toMatchObject({ command: "gacha", result: "ok" });
+  });
+
   it("log tidak memuat body, opsi, atau token interaksi", async () => {
     const { deps, tasks, logs } = setup();
     await handleInteraction(signedRequest(command("cek-pesanan", [{ name: "kode", value: "KODERAHASIA" }])), deps);

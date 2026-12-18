@@ -12,6 +12,7 @@ import { z } from "zod";
 import { todayJakarta } from "@/lib/format";
 import { COMMAND, OPTION, type CommandName } from "./commands";
 import { checkOrderCommand } from "./handlers/cek-pesanan";
+import { gachaCommand } from "./handlers/gacha";
 import { pricelistAutocomplete, pricelistCommand } from "./handlers/pricelist";
 import { progressCommand } from "./handlers/progres";
 import type { CommandContext, CommandReply } from "./handlers/shared";
@@ -59,6 +60,8 @@ const COMMANDS: Record<CommandName, CommandSpec> = {
   [COMMAND.checkOrder]: { ephemeral: true, run: checkOrderCommand },
   [COMMAND.pricelist]: { ephemeral: false, run: pricelistCommand },
   [COMMAND.progress]: { ephemeral: true, run: progressCommand },
+  // Mini game tanpa database; publik supaya hasilnya terlihat di channel.
+  [COMMAND.gacha]: { ephemeral: false, run: async (ctx) => gachaCommand(ctx) },
 };
 const isCommandName = (name: string): name is CommandName => Object.hasOwn(COMMANDS, name);
 

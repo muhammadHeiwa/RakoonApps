@@ -12,6 +12,7 @@ export const COMMAND = {
   checkOrder: "cek-pesanan",
   pricelist: "pricelist",
   progress: "progres",
+  gacha: "gacha",
 } as const;
 
 export type CommandName = (typeof COMMAND)[keyof typeof COMMAND];
@@ -56,5 +57,10 @@ export const COMMAND_DEFINITIONS = [
     type: 1,
     name: COMMAND.progress,
     description: "Lihat progres joki harian/mingguan akun di tiket ini",
+  },
+  {
+    type: 1,
+    name: COMMAND.gacha,
+    description: "Mini game: tarik gacha dan dapatkan gambar acak",
   },
 ] satisfies RESTPutAPIApplicationGuildCommandsJSONBody;
