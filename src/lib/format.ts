@@ -106,3 +106,10 @@ const compactRupiah = new Intl.NumberFormat("id-ID", { notation: "compact", maxi
 export function formatRupiahCompact(value: number): string {
   return `Rp${compactRupiah.format(value)}`;
 }
+
+const percentFormatter = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
+
+/** Persen gaya Indonesia, maks 2 desimal: 2.5 → "2,5%", 33.333 → "33,33%". */
+export function formatPercent(value: number): string {
+  return `${percentFormatter.format(value)}%`;
+}
