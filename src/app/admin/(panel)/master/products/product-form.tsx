@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
+import { ProductImage } from "@/components/catalog/product-image";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -38,10 +39,11 @@ export function ProductForm({ gameId, categories, patches, productId, defaultVal
   const router = useRouter();
   const form = useForm({ resolver: zodResolver(productSchema), defaultValues });
   const { errors, isSubmitting, isDirty } = form.formState;
-  const [serviceType, isManualPrice, progressTracking] = useWatch({
+  const [serviceType, isManualPrice, progressTracking, imageUrl] = useWatch({
     control: form.control,
-    name: ["serviceType", "isManualPrice", "progressTracking"],
+    name: ["serviceType", "isManualPrice", "progressTracking", "imageUrl"],
   });
+  const imagePreview = imageUrl?.trim().startsWith("https://") ? imageUrl.trim() : null;
   const trackingOptions = TRACKING_OPTIONS[serviceType];
   const unitLabel = unitForServiceType(serviceType) === "day" ? "hari" : "item";
 
@@ -187,6 +189,28 @@ export function ProductForm({ gameId, categories, patches, productId, defaultVal
 
       <FormField label="Deskripsi (opsional)" htmlFor="description" error={errors.description?.message} className="md:col-span-2">
         <Textarea id="description" rows={3} {...form.register("description")} />
+      </FormField>
+
+      <FormField
+        label="URL gambar (opsional)"
+        htmlFor="imageUrl"
+        error={errors.imageUrl?.message}
+        hint="Tampil di pricelist. Harus https://. Tidak ikut disalin saat rolling patch."
+        className="md:col-span-2"
+      >
+        <div className="flex items-start gap-3">
+          <Input
+            id="imageUrl"
+            type="url"
+            inputMode="url"
+            placeholder="https://contoh.com/gambar.webp"
+            aria-invalid={!!errors.imageUrl}
+            {...form.register("imageUrl")}
+          />
+          {imagePreview ? (
+            <ProductImage key={imagePreview} src={imagePreview} alt="Pratinjau gambar produk" className="aspect-video w-28 shrink-0 rounded-control border border-border" />
+          ) : null}
+        </div>
       </FormField>
 
       <Controller

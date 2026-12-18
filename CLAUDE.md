@@ -25,12 +25,13 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 - `is_manual_price = 1` (joki build): `price` NULL, admin mengisi `unit_price` saat order.
 - `min_qty`: contoh daily minimal 7 hari.
 - `progress_tracking` (`none` / `daily` / `weekly`), dipilih di form produk "Pelacakan progres": `duration` selalu `daily`, `one_time` boleh `none` atau `weekly` (mis. Weekly Commission, qty = jumlah minggu), `package` selalu `none` (isi paketnya mengikuti produk masing-masing). Tidak bisa diubah setelah produk punya log progres.
-- **Rolling patch**: produk dengan `patch_id` dinonaktifkan saat patch berganti, lalu disalin menjadi produk baru untuk patch baru. Produk dengan `patch_id` NULL tidak tersentuh.
+- **Rolling patch**: produk dengan `patch_id` dinonaktifkan saat patch berganti, lalu disalin menjadi produk baru untuk patch baru. Produk dengan `patch_id` NULL tidak tersentuh. Deskripsi ikut disalin, **`image_url` tidak** (produk patch baru tanpa gambar).
 - **Urutan tampil**: kategori memakai `tb_category.sort_order`, produk di dalam kategori memakai `tb_product.sort_order` (kecil lebih dulu, seri menurut nama). Diatur admin/owner di Master data (drag & drop native, tanpa dependensi). Produk baru atau yang pindah kategori ditaruh paling bawah; rolling patch menyalin urutan.
 - **Hapus & arsip** (hanya untuk data nonaktif):
   - Kategori nonaktif yang cabangnya (sub-kategori + produk) **belum punya transaksi** dihapus permanen bersama seluruh isinya dan isi paketnya, dalam satu transaksi. Ditolak bila ada produk di cabang itu yang menjadi isi paket di luar cabang.
   - Kategori/produk nonaktif yang **sudah punya transaksi** tidak boleh dihapus (riwayat order, laporan, dashboard masih memakainya) → **diarsip** (`archived_at`). Arsip kategori mencap kategori, sub-kategori, dan produknya dengan waktu yang sama; pulihkan membuka cap yang sama (tetap nonaktif).
   - Data diarsip disembunyikan di Master data (kecuali "Tampilkan arsip"), tidak bisa diaktifkan sebelum dipulihkan, dan tidak bisa dipilih sebagai kategori/induk baru. Riwayat order dan laporan tidak berubah.
+- **Deskripsi & gambar produk** tampil di pricelist: kartu menampilkan gambar (`tb_product.image_url`, opsional, wajib `https://`, maks 500 karakter) + potongan deskripsi 2 baris; dialog detail menampilkan gambar dan deskripsi lengkap (baris baru dipertahankan).
 - Belum ada diskon/promo.
 
 ### Order

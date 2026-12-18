@@ -76,6 +76,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ pr
                 minQty: String(product.minQty),
                 estimatedHours: trimDecimal(product.estimatedHours),
                 description: product.description ?? "",
+                imageUrl: product.imageUrl ?? "",
                 isActive: product.isActive === 1,
               }}
             />

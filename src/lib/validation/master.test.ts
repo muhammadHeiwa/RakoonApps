@@ -11,6 +11,7 @@ const baseProduct: ProductInput = {
   minQty: "1",
   estimatedHours: "",
   description: "",
+  imageUrl: "",
   isActive: true,
 };
 
@@ -27,9 +28,20 @@ describe("productSchema", () => {
       minQty: 1,
       estimatedHours: null,
       description: null,
+      imageUrl: null,
       isActive: 1,
       progressTracking: "none",
     });
+  });
+
+  it("URL gambar opsional, hanya https", () => {
+    const parse = (imageUrl: string) => productSchema.safeParse({ ...baseProduct, imageUrl });
+    expect(parse(" https://cdn.contoh.com/a.webp ").data?.imageUrl).toBe("https://cdn.contoh.com/a.webp");
+    expect(parse("").data?.imageUrl).toBeNull();
+    expect(parse("http://contoh.com/a.png").success).toBe(false);
+    expect(parse("javascript:alert(1)").success).toBe(false);
+    expect(parse("bukan url").success).toBe(false);
+    expect(parse(`https://contoh.com/${"a".repeat(500)}`).success).toBe(false);
   });
 
   it("pelacakan progres sesuai tipe layanan", () => {

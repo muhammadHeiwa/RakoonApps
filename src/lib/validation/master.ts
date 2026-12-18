@@ -87,6 +87,15 @@ export const TRACKING_OPTIONS: Record<ServiceType, ProgressTracking[]> = {
   package: ["none"],
 };
 
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
 export const productSchema = z
   .object({
     categoryId: id,
@@ -107,6 +116,12 @@ export const productSchema = z
       .trim()
       .refine((v) => v === "" || HOURS_RE.test(v), "Estimasi jam berupa angka, maks 2 desimal."),
     description: z.string().trim().max(5000, "Deskripsi maksimal 5000 karakter."),
+    /** Opsional; hanya https supaya gambar aman ditampilkan di halaman publik. */
+    imageUrl: z
+      .string()
+      .trim()
+      .max(500, "URL gambar maksimal 500 karakter.")
+      .refine((v) => v === "" || isHttpsUrl(v), "URL gambar harus diawali https://, mis. https://contoh.com/gambar.webp."),
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {
@@ -137,6 +152,7 @@ export const productSchema = z
     minQty: v.minQty,
     estimatedHours: v.estimatedHours === "" ? null : v.estimatedHours,
     description: v.description === "" ? null : v.description,
+    imageUrl: v.imageUrl === "" ? null : v.imageUrl,
     isActive: v.isActive ? 1 : 0,
   }));
 export type ProductInput = z.input<typeof productSchema>;

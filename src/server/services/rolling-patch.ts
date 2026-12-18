@@ -110,6 +110,7 @@ export async function executeRolling(input: RollingPatchInput): Promise<RollingR
           minQty: product.minQty,
           estimatedHours: product.estimatedHours,
           description: product.description,
+          // image_url sengaja tidak disalin (keputusan pemilik): produk patch baru tanpa gambar.
           isActive: 1,
         });
         idMap.set(product.productId, copy.insertId);

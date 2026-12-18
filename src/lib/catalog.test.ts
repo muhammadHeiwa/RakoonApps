@@ -13,6 +13,8 @@ const make = (productId: number, productName: string, category: string, extra: P
   isManualPrice: false,
   minQty: 1,
   patch: null,
+  description: null,
+  imageUrl: null,
   packageItems: [],
   ...extra,
 });

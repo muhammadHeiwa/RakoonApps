@@ -24,6 +24,10 @@ export type CatalogProduct = {
   isManualPrice: boolean;
   minQty: number;
   patch: string | null;
+  /** Deskripsi produk (teks biasa, baris baru dipertahankan); null bila kosong. */
+  description: string | null;
+  /** URL gambar produk (https); null bila tidak ada. */
+  imageUrl: string | null;
   packageItems: PackageContentItem[];
 };
 

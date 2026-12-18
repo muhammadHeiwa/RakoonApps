@@ -41,6 +41,7 @@ beforeAll(async () => {
     minQty: "1",
     estimatedHours: "",
     description: "",
+    imageUrl: "",
     isActive: true,
   });
   await upsertPackageItem(packageId, { itemProductId: "12", qty: "7" });

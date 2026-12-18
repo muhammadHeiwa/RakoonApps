@@ -116,6 +116,8 @@ export const tbProduct = mysqlTable(
     minQty: smallint("min_qty", { unsigned: true }).notNull().default(1),
     estimatedHours: decimal("estimated_hours", { precision: 6, scale: 2 }),
     description: text("description"),
+    /** URL gambar produk (https), tampil di pricelist. Tidak ikut disalin rolling patch. */
+    imageUrl: varchar("image_url", { length: 500 }),
     isActive: tinyint("is_active").notNull().default(1),
     archivedAt: datetime("archived_at", { mode: "string" }),
     createdAt: datetime("created_at", { mode: "string" }).notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -303,6 +305,8 @@ export const viewActivePricelist = mysqlView("view_active_pricelist", {
   isManualPrice: tinyint("is_manual_price").notNull(),
   minQty: smallint("min_qty", { unsigned: true }).notNull(),
   patch: varchar("patch", { length: 10 }),
+  description: text("description"),
+  imageUrl: varchar("image_url", { length: 500 }),
 }).existing();
 
 export const viewOrderCheck = mysqlView("view_order_check", {

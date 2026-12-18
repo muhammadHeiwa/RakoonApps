@@ -57,6 +57,7 @@ export default async function NewProductPage({
                 minQty: "1",
                 estimatedHours: "",
                 description: "",
+                imageUrl: "",
                 isActive: true,
               }}
             />

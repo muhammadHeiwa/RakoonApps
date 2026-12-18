@@ -2,6 +2,7 @@
 
 import { CheckIcon, PackageIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
+import { ProductImage } from "@/components/catalog/product-image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -41,6 +42,14 @@ export function ProductDetailDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
+          {product.imageUrl ? (
+            <ProductImage src={product.imageUrl} alt={product.productName} className="aspect-video w-full rounded-control" />
+          ) : null}
+
+          {product.description ? (
+            <p className="text-sm whitespace-pre-line text-foreground/90">{product.description}</p>
+          ) : null}
+
           <div className="rounded-control bg-muted px-4 py-3">
             <p className="font-heading text-2xl font-extrabold tabular-nums">{catalogPriceLabel(product)}</p>
             {product.minQty > 1 ? (

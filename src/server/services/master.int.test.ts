@@ -47,6 +47,7 @@ const product = (categoryId: number, overrides: Record<string, unknown> = {}) =>
   minQty: "1",
   estimatedHours: "",
   description: "",
+  imageUrl: "",
   isActive: true,
   ...overrides,
 });
@@ -180,6 +181,11 @@ describe("urutan produk di pricelist", () => {
 
 describe("rolling patch HSR 4.8 -> 4.9", () => {
   it("menyalin produk aktif, menonaktifkan yang lama, dan memetakan isi paket", async () => {
+    // deskripsi ikut disalin, gambar tidak (keputusan pemilik)
+    await db
+      .update(tbProduct)
+      .set({ description: "Clear MOC full star", imageUrl: "https://cdn.contoh.com/moc.webp" })
+      .where(eq(tbProduct.productId, 5));
     const preview = await previewRolling(2, "4.9");
     expect(preview.products.map((p) => p.productId).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10, 15]);
     expect(preview.products.find((p) => p.productId === 15)?.newName).toBe("Paket Full Patch 4.9");
@@ -231,6 +237,20 @@ describe("rolling patch HSR 4.8 -> 4.9", () => {
     const patches = new Set(pricelist.map((r) => r.patch).filter(Boolean));
     expect([...patches]).toEqual(["4.9"]);
     expect(pricelist.some((r) => r.productName === "MOC 4.9 Starward")).toBe(true);
+
+    const newMoc = newProducts.find((p) => p.productName === "MOC 4.9 Starward")!;
+    expect(newMoc).toMatchObject({ description: "Clear MOC full star", imageUrl: null });
+  });
+
+  it("katalog pricelist membawa deskripsi dan URL gambar", async () => {
+    await db
+      .update(tbProduct)
+      .set({ description: "  Baris 1\nBaris 2  ", imageUrl: "https://cdn.contoh.com/area.webp" })
+      .where(eq(tbProduct.productId, 1));
+    const area = (await getCatalog(1)).find((p) => p.productId === 1)!;
+    expect(area).toMatchObject({ description: "Baris 1\nBaris 2", imageUrl: "https://cdn.contoh.com/area.webp" });
+    const daily = (await getCatalog(1)).find((p) => p.productId === 12)!;
+    expect(daily).toMatchObject({ description: null, imageUrl: null });
   });
 });
 

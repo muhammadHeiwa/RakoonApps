@@ -61,6 +61,7 @@ CREATE TABLE tb_product (
     min_qty         SMALLINT UNSIGNED NOT NULL DEFAULT 1, -- e.g. daily requires at least 7 days
     estimated_hours DECIMAL(6,2)  NULL,                 -- estimated work time per unit
     description     TEXT          NULL,
+    image_url       VARCHAR(500)  NULL,                 -- product image URL (https), shown in pricelist; not copied by rolling patch
     is_active       TINYINT(1)    NOT NULL DEFAULT 1,
     archived_at     DATETIME      NULL,                 -- archived (hidden in master data); NULL = not archived
     created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -252,7 +253,9 @@ SELECT tb_game.game_name,
        tb_product.price,
        tb_product.is_manual_price,
        tb_product.min_qty,
-       tb_patch.version AS patch
+       tb_patch.version AS patch,
+       tb_product.description,
+       tb_product.image_url
 FROM tb_product
 JOIN category_path ON tb_product.category_id = category_path.category_id
 JOIN tb_game ON category_path.game_id = tb_game.game_id

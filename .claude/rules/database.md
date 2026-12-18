@@ -22,7 +22,7 @@ File acuan: `database/db_toko_joki.sql` (12 tabel, 7 view, 1 trigger, contoh dat
 ## Tabel
 - `tb_game`, `tb_patch`: game dan versi patch (status aktif).
 - `tb_category`: pohon kategori (`parent_id`, `sort_order`, `archived_at` NULL = tidak diarsip).
-- `tb_product`: `service_type`, `unit`, `price`, `is_manual_price`, `min_qty`, `estimated_hours`, `patch_id` (NULL = tidak ikut rolling), `sort_order` (urutan tampil di dalam kategori), `progress_tracking` `none` / `daily` / `weekly` (default `none`), `archived_at` (NULL = tidak diarsip; arsip hanya untuk data nonaktif yang punya transaksi).
+- `tb_product`: `service_type`, `unit`, `price`, `is_manual_price`, `min_qty`, `estimated_hours`, `patch_id` (NULL = tidak ikut rolling), `sort_order` (urutan tampil di dalam kategori), `progress_tracking` `none` / `daily` / `weekly` (default `none`), `description`, `image_url` (URL gambar https, opsional, tidak disalin rolling patch), `archived_at` (NULL = tidak diarsip; arsip hanya untuk data nonaktif yang punya transaksi).
 - `tb_package_item`: isi produk bertipe `package`, `sort_order` = urutan saat ditambahkan (item baru MAX + 1, ubah qty tidak memindahkan; dipakai di master data, pecahan order, pricelist; ikut disalin rolling patch).
 - `tb_admin`: `role` `owner` / `admin`, `password_hash` bcrypt.
 - `tb_customer`: `contact_type` (`number` / `email`) + `contact_value` UNIQUE `uq_customer_contact` (identitas pelanggan: nomor angka saja 5–20 digit dengan awalan apa adanya, atau email huruf kecil). `discord_id` + `discord_username` hanya default (akun Discord terakhir dipakai), **tidak UNIQUE** (index biasa `idx_customer_discord`). `tiktok_username` opsional, tanpa `@`, huruf kecil, index biasa `idx_customer_tiktok`.
@@ -36,7 +36,7 @@ File acuan: `database/db_toko_joki.sql` (12 tabel, 7 view, 1 trigger, contoh dat
 - `trg_payment_after_insert`: setelah `INSERT tb_payment`, order `pending_payment` menjadi `paid`. Aplikasi tidak perlu dan tidak boleh mengubah status ini secara manual saat upload bukti.
 
 ## View
-- `view_active_pricelist`: produk aktif + jalur kategori (recursive CTE) + patch aktif. Sumber halaman pricelist publik.
+- `view_active_pricelist`: produk aktif + jalur kategori (recursive CTE) + patch aktif + `description` + `image_url`. Sumber halaman pricelist publik.
 - `view_order_check`: untuk cek pesanan publik (filter `order_code` + `contact_value`).
 - `view_ongoing_orders`: daftar kerja admin.
 - `view_monthly_revenue`, `view_best_selling_products`, `view_customer_summary`: dashboard & laporan.

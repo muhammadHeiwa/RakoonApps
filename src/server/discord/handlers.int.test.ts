@@ -45,6 +45,7 @@ beforeAll(async () => {
     minQty: "1",
     estimatedHours: "",
     description: "",
+    imageUrl: "",
     isActive: true,
   });
   await upsertPackageItem(packageId, { itemProductId: "1", qty: "1" });
@@ -195,6 +196,8 @@ describe("/pricelist", () => {
       isManualPrice: false,
       minQty: 1,
       patch: null,
+      description: null,
+      imageUrl: null,
       packageItems: [],
     }));
     const category = { categoryId: 1, categoryName: "Kategori", gameId: 1, gameName: "Game" };

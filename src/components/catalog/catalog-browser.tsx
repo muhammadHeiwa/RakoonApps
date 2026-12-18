@@ -2,6 +2,7 @@
 
 import { PackageIcon, SearchIcon, XIcon } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
+import { ProductImage } from "./product-image";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -159,6 +160,10 @@ export function CatalogCard({
         selected ? "border-primary bg-primary-soft" : "border-border",
       )}
     >
+      {product.imageUrl ? (
+        <ProductImage src={product.imageUrl} alt={product.productName} className="aspect-video w-full rounded-control" />
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant={product.serviceType === "package" ? "info" : "neutral"}>{SERVICE_TYPE_BADGE[product.serviceType]}</Badge>
         {product.patch ? <Badge variant="outline">Patch {product.patch}</Badge> : null}
@@ -166,6 +171,8 @@ export function CatalogCard({
       </div>
 
       <p className="font-heading text-base leading-snug font-bold group-hover:text-primary">{product.productName}</p>
+
+      {product.description ? <p className="line-clamp-2 text-sm text-muted-foreground">{product.description}</p> : null}
 
       {product.packageItems.length > 0 ? (
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
