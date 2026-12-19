@@ -2,6 +2,9 @@
 # Jam mengikuti zona waktu server: sudo timedatectl set-timezone Asia/Jakarta, lalu restart cron.
 PATH=/usr/local/bin:/usr/bin:/bin
 
+# Tiap jam: batalkan self order yang belum dibayar 24 jam
+15 * * * * node --env-file=/var/www/rakoonapps/shared/.env /var/www/rakoonapps/current/scripts/cancel-unpaid-orders.ts >> /var/www/rakoonapps/shared/logs/cron.log 2>&1
+
 # 02:00 hapus bukti pembayaran yang lebih dari 40 hari
 0 2 * * * node --env-file=/var/www/rakoonapps/shared/.env /var/www/rakoonapps/current/scripts/cleanup-proofs.ts >> /var/www/rakoonapps/shared/logs/cron.log 2>&1
 

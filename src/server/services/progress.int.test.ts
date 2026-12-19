@@ -17,7 +17,7 @@ let oneTimeId: number;
 
 const order: CreateOrderInput = {
   gameId: "1",
-  customer: { contact: "0899 3333 4444", customerName: "Pelanggan Progres" },
+  customer: { gameUid: "899 3333 4444", customerName: "Pelanggan Progres" },
   discordUserId: "",
   discordUsername: "",
   setDiscordAsDefault: true,
@@ -123,7 +123,7 @@ describe("log progres mingguan", () => {
   beforeAll(async () => {
     ({ orderId: weeklyOrderId } = await createOrder(2, {
       ...order,
-      customer: { contact: "0899 3333 5555", customerName: "Pelanggan Mingguan" },
+      customer: { gameUid: "899 3333 5555", customerName: "Pelanggan Mingguan" },
       items: [{ accountKey: "a", productId: "16", qty: "3", unitPrice: "", startDate: "2026-12-18" }],
     }));
     const detail = (await getOrderDetail(weeklyOrderId))!;

@@ -61,7 +61,7 @@ export function buildWelcomeMessage(input: WelcomeInput): RESTPostAPIChannelMess
   const steps = [
     `1. Buka ${input.checkUrl ? `[halaman Cek pesanan](${input.checkUrl})` : "halaman **Cek pesanan** di website RakoonApps"}`,
     `2. Masukkan kode order \`${input.orderCode}\``,
-    "3. Masukkan nomor WhatsApp atau email yang kamu pakai saat order",
+    "3. Masukkan UID game utama yang kamu daftarkan saat order",
     "4. Tekan **Cek pesanan** untuk melihat status dan progres",
   ].join("\n");
 

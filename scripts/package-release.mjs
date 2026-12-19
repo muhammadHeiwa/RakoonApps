@@ -8,7 +8,7 @@ import path from "node:path";
 
 const OUT = "release";
 const STANDALONE = ".next/standalone";
-const SCRIPTS = ["cleanup-proofs.ts", "set-admin-password.mjs", "check-discord.mjs"];
+const SCRIPTS = ["cleanup-proofs.ts", "cancel-unpaid-orders.ts", "set-admin-password.mjs", "check-discord.mjs"];
 const SCRIPT_DEPS = ["mysql2", "bcryptjs", "@discordjs/rest", "discord-api-types"];
 
 if (!existsSync(`${STANDALONE}/server.js`)) {

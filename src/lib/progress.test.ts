@@ -10,6 +10,7 @@ import {
   isLoggableWeek,
   nextDetailStatus,
   nextWeeklyDetailStatus,
+  progressSummary,
   trackedEndDate,
   weeklySlots,
   weekSlotIndex,
@@ -120,5 +121,37 @@ describe("currentWeekStart", () => {
     expect(currentWeekStart("2026-12-18", 3, "2026-12-31")).toBe("2026-12-25");
     expect(currentWeekStart("2026-12-18", 3, "2027-01-07")).toBe("2027-01-01");
     expect(currentWeekStart("2026-12-18", 3, "2027-01-08")).toBeNull();
+  });
+});
+
+describe("progressSummary", () => {
+  const log = (logDate: string, progressStatus: "done" | "missed") => ({ logDate, progressStatus });
+
+  it("harian: total hari, terlewat, dan belum dicatat s/d hari ini", () => {
+    const item = { progressTracking: "daily" as const, qty: 7, startDate: "2026-12-01", endDate: null };
+    const logs = [log("2026-12-01", "done"), log("2026-12-02", "missed")];
+    expect(progressSummary({ ...item, logs }, "2026-12-04")).toMatchObject({
+      period: { startDate: "2026-12-01", endDate: "2026-12-07" },
+      done: 1,
+      missed: 1,
+      total: 7,
+      unloggedSoFar: 2,
+    });
+  });
+
+  it("mingguan: hanya minggu yang sudah dimulai yang dihitung belum dicatat", () => {
+    const item = { progressTracking: "weekly" as const, qty: 4, startDate: "2026-12-01", endDate: null };
+    expect(progressSummary({ ...item, logs: [log("2026-12-01", "done")] }, "2026-12-10")).toMatchObject({
+      period: { startDate: "2026-12-01", endDate: "2026-12-28" },
+      done: 1,
+      missed: 0,
+      total: 4,
+      unloggedSoFar: 1,
+    });
+  });
+
+  it("tanggal mulai kosong: tanpa periode", () => {
+    const item = { progressTracking: "daily" as const, qty: 7, startDate: null, endDate: null, logs: [] };
+    expect(progressSummary(item, "2026-12-04")).toMatchObject({ period: null, done: 0, total: 7, unloggedSoFar: 0 });
   });
 });

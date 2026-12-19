@@ -13,8 +13,7 @@ const data: ReportData = {
       orderDate: "2026-12-01 10:22:39",
       customerId: 1,
       customerName: "Budi",
-      contactType: "number",
-      contactValue: "081234567890",
+      customerUid: "0800123456",
       tiktokUsername: "budi.hsr",
       adminName: "Admin Utama",
       accountCount: 2,
@@ -47,8 +46,7 @@ const data: ReportData = {
     {
       customerId: 1,
       customerName: "Budi",
-      contactType: "number",
-      contactValue: "081234567890",
+      customerUid: "0800123456",
       tiktokUsername: "budi.hsr",
       orderCount: 1,
       spentCents: 12100000,
@@ -129,10 +127,10 @@ describe("buildReportWorkbook", () => {
     expect(orderDate.numFmt).toBe("yyyy-mm-dd hh:mm:ss");
   });
 
-  it("kontak tetap teks (angka 0 di depan tidak hilang)", async () => {
+  it("UID game tetap teks (angka 0 di depan tidak hilang)", async () => {
     const { workbook } = await load();
     const transactions = workbook.getWorksheet("Transaksi")!;
-    expect(transactions.getRow(2).getCell(columnOf(transactions, "Kontak")).value).toBe("081234567890");
+    expect(transactions.getRow(2).getCell(columnOf(transactions, "UID game")).value).toBe("0800123456");
   });
 
   it("tidak ada kolom catatan, bukti, tiket Discord, atau password", async () => {

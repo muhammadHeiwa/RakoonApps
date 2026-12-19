@@ -52,7 +52,7 @@ beforeAll(async () => {
 
   const order = await createOrder(2, {
     gameId: "1",
-    customer: { contact: "0899 6666 1234", customerName: "Pelanggan Discord" },
+    customer: { gameUid: "899 6666 1234", customerName: "Pelanggan Discord" },
     discordUserId: OWNER,
     discordUsername: "pelanggan",
     setDiscordAsDefault: true,
@@ -104,7 +104,7 @@ describe("/cek-pesanan", () => {
     expect(field("Akun: Akun Kedua")).toBe("• Paket Discord ×1 — Antre\n\u2003└ Planet A - Area 1 ×1 — Antre");
   });
 
-  it("tidak membocorkan catatan, kontak, atau UID", async () => {
+  it("tidak membocorkan catatan atau UID", async () => {
     const reply = await checkOrderCommand(ctx({ options: { kode: orderCode } }));
     const text = JSON.stringify(reply);
     for (const secret of ["CATATAN INTERNAL", "089966661234", "800123456", TICKET_CHANNEL]) expect(text).not.toContain(secret);

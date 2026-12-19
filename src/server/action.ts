@@ -16,6 +16,27 @@ export function zodFieldErrors(error: ZodError): Record<string, string> {
   return result;
 }
 
+/** ServiceError / ZodError -> pesan untuk pengguna; error lain -> pesan umum, detail hanya di log server. */
+function toActionError(err: unknown, label: string): ActionResult<never> {
+  unstable_rethrow(err); // redirect()/notFound() milik Next harus diteruskan
+  if (err instanceof ZodError) {
+    const fieldErrors = zodFieldErrors(err);
+    return { ok: false, error: Object.values(fieldErrors)[0] ?? "Data tidak valid.", fieldErrors };
+  }
+  if (err instanceof ServiceError) return { ok: false, error: err.message };
+  console.error(`[${label}]`, err instanceof Error ? `${err.name}: ${err.message}` : "unknown error");
+  return { ok: false, error: "Terjadi kesalahan di server. Coba lagi." };
+}
+
+/** Pembungkus Server Action publik (tanpa login). Rate limit diurus pemanggil. */
+export async function publicAction<T = undefined>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  try {
+    return await fn();
+  } catch (err) {
+    return toActionError(err, "publicAction");
+  }
+}
+
 /**
  * Pembungkus Server Action admin:
  * - wajib login (requireAdmin),
@@ -29,13 +50,6 @@ export async function adminAction<T = undefined>(
     const admin = await requireAdmin();
     return (await fn(admin)) ?? { ok: true };
   } catch (err) {
-    unstable_rethrow(err); // redirect()/notFound() milik Next harus diteruskan
-    if (err instanceof ZodError) {
-      const fieldErrors = zodFieldErrors(err);
-      return { ok: false, error: Object.values(fieldErrors)[0] ?? "Data tidak valid.", fieldErrors };
-    }
-    if (err instanceof ServiceError) return { ok: false, error: err.message };
-    console.error("[adminAction]", err instanceof Error ? `${err.name}: ${err.message}` : "unknown error");
-    return { ok: false, error: "Terjadi kesalahan di server. Coba lagi." };
+    return toActionError(err, "adminAction");
   }
 }

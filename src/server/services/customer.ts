@@ -1,10 +1,10 @@
 import "server-only";
 import { count, desc, eq, like, or, sql } from "drizzle-orm";
-import { contactSchema } from "@/lib/contact";
-import type { ContactType } from "@/lib/constants";
-import { customerSchema, type CustomerInput } from "@/lib/validation/order";
+import { gameUidSchema } from "@/lib/game-uid";
+import { customerSchema, customerUidSchema, type CustomerInput, type CustomerUidInput } from "@/lib/validation/order";
 import { db, type Tx } from "@/server/db";
 import { tbCustomer } from "@/server/db/schema";
+import { ServiceError, toServiceError } from "./errors";
 
 /** Akun Discord yang dipakai sebuah order. */
 export type OrderDiscordAccount = { discordUserId: string | null; discordUsername: string | null };
@@ -12,8 +12,8 @@ export type OrderDiscordAccount = { discordUserId: string | null; discordUsernam
 export type CustomerSummary = {
   customerId: number;
   customerName: string;
-  contactType: ContactType;
-  contactValue: string;
+  /** UID game utama; null = pelanggan lama yang belum dilengkapi. */
+  gameUid: string | null;
   /** Default akun Discord (terakhir dipakai); order bisa memakai akun lain. */
   discordId: string | null;
   discordUsername: string | null;
@@ -23,31 +23,29 @@ export type CustomerSummary = {
 const customerColumns = {
   customerId: tbCustomer.customerId,
   customerName: tbCustomer.customerName,
-  contactType: tbCustomer.contactType,
-  contactValue: tbCustomer.contactValue,
+  gameUid: tbCustomer.gameUid,
   discordId: tbCustomer.discordId,
   discordUsername: tbCustomer.discordUsername,
   tiktokUsername: tbCustomer.tiktokUsername,
 };
 
 /**
- * Cari pelanggan lewat nomor atau email (dinormalisasi dengan contactSchema).
- * Kontak yang tidak valid dianggap tidak ditemukan.
+ * Cari pelanggan lewat UID game utama (dinormalisasi dengan gameUidSchema).
+ * UID yang tidak valid dianggap tidak ditemukan.
  */
-export async function findCustomerByContact(contact: string): Promise<CustomerSummary | null> {
-  const parsed = contactSchema.safeParse(contact);
+export async function findCustomerByUid(gameUid: string): Promise<CustomerSummary | null> {
+  const parsed = gameUidSchema.safeParse(gameUid);
   if (!parsed.success) return null;
   const [customer] = await db
     .select(customerColumns)
     .from(tbCustomer)
-    .where(eq(tbCustomer.contactValue, parsed.data.value))
+    .where(eq(tbCustomer.gameUid, parsed.data))
     .limit(1);
   return customer ?? null;
 }
 
 /**
- * Pakai pelanggan yang sudah terdaftar dengan kontak ini, atau buat pelanggan baru
- * (contact_type ditentukan otomatis dari kontak).
+ * Pakai pelanggan yang sudah terdaftar dengan UID ini, atau buat pelanggan baru.
  * Dipanggil di dalam transaksi order.
  *
  * Akun Discord order:
@@ -66,13 +64,12 @@ export async function getOrCreateCustomer(
   const [existing] = await tx
     .select({ customerId: tbCustomer.customerId, tiktokUsername: tbCustomer.tiktokUsername })
     .from(tbCustomer)
-    .where(eq(tbCustomer.contactValue, data.contact.value))
+    .where(eq(tbCustomer.gameUid, data.gameUid))
     .for("update");
   if (!existing) {
     const [result] = await tx.insert(tbCustomer).values({
       customerName: data.customerName,
-      contactType: data.contact.type,
-      contactValue: data.contact.value,
+      gameUid: data.gameUid,
       tiktokUsername: data.tiktokUsername,
       discordId: discord.discordUserId,
       discordUsername: discord.discordUsername,
@@ -94,6 +91,22 @@ export async function getOrCreateCustomer(
   return existing.customerId;
 }
 
+/** Isi atau perbaiki UID game utama (pelanggan lama hasil migrasi 010 bisa belum punya UID). */
+export async function updateCustomerUid(customerId: number, input: CustomerUidInput): Promise<void> {
+  const { gameUid } = customerUidSchema.parse(input);
+  const [customer] = await db
+    .select({ customerId: tbCustomer.customerId })
+    .from(tbCustomer)
+    .where(eq(tbCustomer.customerId, customerId))
+    .limit(1);
+  if (!customer) throw new ServiceError("Pelanggan tidak ditemukan.");
+  try {
+    await db.update(tbCustomer).set({ gameUid }).where(eq(tbCustomer.customerId, customerId));
+  } catch (err) {
+    throw toServiceError(err, { duplicate: "UID game ini sudah dipakai pelanggan lain." });
+  }
+}
+
 // ------------------------------------------------------------------ daftar pelanggan
 
 export const CUSTOMER_PAGE_SIZE = 30;
@@ -108,7 +121,7 @@ const orderCount = sql<number>`(SELECT COUNT(*) ${ownOrders})`.mapWith(Number);
 const totalSpent = sql<string>`(SELECT COALESCE(SUM(tb_order.total_price), 0) ${ownOrders})`;
 const lastOrderDate = sql<string | null>`(SELECT MAX(tb_order.order_date) ${ownOrders})`;
 
-/** Daftar pelanggan (cari nama / kontak / TikTok), urut order terakhir terbaru. */
+/** Daftar pelanggan (cari nama / UID game / TikTok), urut order terakhir terbaru. */
 export async function listCustomers(filter: { q?: string; page?: number }) {
   const q = filter.q?.trim();
   const where = q
@@ -117,7 +130,7 @@ export async function listCustomers(filter: { q?: string; page?: number }) {
         const tiktokPattern = `%${q.replace(/^@+/, "").replace(/[%_\\]/g, "\\$&")}%`;
         return or(
           like(tbCustomer.customerName, pattern),
-          like(tbCustomer.contactValue, pattern),
+          like(tbCustomer.gameUid, pattern),
           like(tbCustomer.tiktokUsername, tiktokPattern),
         );
       })()

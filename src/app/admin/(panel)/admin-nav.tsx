@@ -8,6 +8,7 @@ import {
   LayoutDashboardIcon,
   PlusSquareIcon,
   ShieldIcon,
+  StarIcon,
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +27,7 @@ const NAV: NavGroup[] = [
       { href: "/admin/laporan", label: "Laporan", icon: FileSpreadsheetIcon, ownerOnly: true },
       { href: "/admin/orders", label: "Pesanan", icon: ClipboardListIcon },
       { href: "/admin/orders/new", label: "Input order", icon: PlusSquareIcon },
+      { href: "/admin/testimoni", label: "Testimoni", icon: StarIcon },
     ],
   },
   {

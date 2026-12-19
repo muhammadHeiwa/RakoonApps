@@ -11,9 +11,9 @@ import type {
   CreateOrderInput,
   OrderInfoInput,
 } from "@/lib/validation/order";
-import { contactSchema } from "@/lib/contact";
+import { gameUidSchema } from "@/lib/game-uid";
 import { adminAction } from "@/server/action";
-import { findCustomerByContact, type CustomerSummary } from "@/server/services/customer";
+import { findCustomerByUid, type CustomerSummary } from "@/server/services/customer";
 import {
   addOrderAccount,
   addOrderItem,
@@ -26,6 +26,7 @@ import {
   updateOrderItem,
 } from "@/server/services/order";
 import { recordPayment } from "@/server/services/payment";
+import { approveSubmission, rejectSubmission } from "@/server/services/payment-submission";
 
 const idSchema = z.number().int().positive();
 
@@ -34,11 +35,11 @@ function revalidateOrder(orderId?: number) {
   if (orderId) revalidatePath(`/admin/orders/${orderId}`);
 }
 
-export async function findCustomerAction(contact: string): Promise<ActionResult<CustomerSummary | null>> {
+export async function findCustomerAction(gameUid: string): Promise<ActionResult<CustomerSummary | null>> {
   return adminAction(async () => {
-    const parsed = contactSchema.safeParse(contact);
-    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Nomor / email tidak valid." };
-    return { ok: true, data: await findCustomerByContact(parsed.data.value) };
+    const parsed = gameUidSchema.safeParse(gameUid);
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "UID game tidak valid." };
+    return { ok: true, data: await findCustomerByUid(parsed.data) };
   });
 }
 
@@ -129,6 +130,22 @@ export async function updateItemAction(
 }
 
 // pembayaran ---------------------------------------------------------
+export async function approvePaymentAction(submissionId: number): Promise<ActionResult> {
+  return adminAction(async (admin) => {
+    const orderId = await approveSubmission(idSchema.parse(submissionId), admin.adminId);
+    revalidateOrder(orderId);
+    return { ok: true, message: "Pembayaran dikonfirmasi. Order menjadi Lunas." };
+  });
+}
+
+export async function rejectPaymentAction(submissionId: number, reason: string): Promise<ActionResult> {
+  return adminAction(async (admin) => {
+    const orderId = await rejectSubmission(idSchema.parse(submissionId), admin.adminId, reason);
+    revalidateOrder(orderId);
+    return { ok: true, message: "Bukti ditolak. Pelanggan bisa mengirim ulang." };
+  });
+}
+
 export async function recordPaymentAction(orderId: number, formData: FormData): Promise<ActionResult> {
   return adminAction(async (admin) => {
     await recordPayment(idSchema.parse(orderId), admin.adminId, formData.get("paymentMethod"), formData.get("proof"));

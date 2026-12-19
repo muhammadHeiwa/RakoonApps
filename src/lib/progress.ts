@@ -131,6 +131,47 @@ export function nextWeeklyDetailStatus(
   return current === "completed" ? "in_progress" : current;
 }
 
+/** Ringkasan progres satu item (admin dan Cek pesanan memakai hitungan yang sama). */
+export function progressSummary(
+  item: {
+    progressTracking: ProgressTracking;
+    qty: number;
+    startDate: string | null;
+    endDate: string | null;
+    logs: { logDate: string; progressStatus: ProgressStatus }[];
+  },
+  today: string,
+) {
+  const weekly = item.progressTracking === "weekly";
+  const period = weekly
+    ? item.startDate
+      ? { startDate: item.startDate, endDate: item.endDate ?? trackedEndDate("weekly", item.startDate, item.qty)! }
+      : null
+    : itemPeriod(item.startDate, item.endDate, item.qty);
+  const slots = weekly && item.startDate ? weeklySlots(item.startDate, item.qty) : [];
+  const done = item.logs.filter((log) => log.progressStatus === "done").length;
+
+  let unloggedSoFar = 0;
+  if (weekly) {
+    const logged = new Set(item.logs.map((log) => log.logDate));
+    unloggedSoFar = slots.filter((slot) => slot.startDate <= today && !logged.has(slot.startDate)).length;
+  } else if (period) {
+    const last = lastLoggableDate(period.startDate, period.endDate, today);
+    unloggedSoFar = last
+      ? daysBetweenInclusive(period.startDate, last) - item.logs.filter((log) => log.logDate <= last).length
+      : 0;
+  }
+  return {
+    period,
+    slots,
+    done,
+    missed: item.logs.length - done,
+    total: !weekly && period ? daysBetweenInclusive(period.startDate, period.endDate) : item.qty,
+    /** Hari/minggu s/d hari ini yang belum dicatat. */
+    unloggedSoFar,
+  };
+}
+
 export type CalendarDay = { date: string; day: number; inMonth: boolean };
 export type CalendarMonth = { key: string; year: number; month: number; weeks: CalendarDay[][] };
 

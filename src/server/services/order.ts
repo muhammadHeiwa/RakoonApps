@@ -3,6 +3,8 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, like, or, sql, t
 import { alias } from "drizzle-orm/mysql-core";
 import { formatDateTimeData } from "@/lib/format";
 import { trackedEndDate } from "@/lib/progress";
+import { MAX_OPEN_SELF_ORDERS } from "@/lib/self-order";
+import { toCents } from "@/lib/simulator";
 import { canTransition, isFinalStatus, type DetailStatus, type OrderStatus } from "@/lib/status";
 import {
   accountSchema,
@@ -11,10 +13,12 @@ import {
   detailStatusSchema,
   orderInfoSchema,
   orderStatusSchema,
+  selfOrderSchema,
   type AccountInput,
   type AddOrderItemInput,
   type CreateOrderInput,
   type OrderInfoInput,
+  type SelfOrderInput,
 } from "@/lib/validation/order";
 import { db, type Tx } from "@/server/db";
 import {
@@ -27,12 +31,14 @@ import {
   tbOrderDetail,
   tbPackageItem,
   tbPayment,
+  tbPaymentSubmission,
   tbProduct,
   viewActivePricelist,
 } from "@/server/db/schema";
 import { getOrCreateCustomer } from "./customer";
 import { ER_DUP_ENTRY, mysqlErrno, ServiceError, toServiceError } from "./errors";
 import { generateOrderCode } from "./order-code";
+import { closePendingSubmissions, listSubmissions } from "./payment-submission";
 import { countProgressLogs } from "./progress";
 import {
   ItemRuleError,
@@ -150,7 +156,11 @@ const isOrderCodeConflict = (err: unknown) => {
   return text.includes("order_code");
 };
 
-export async function createOrder(adminId: number, input: CreateOrderInput) {
+/** Syarat tambahan self order, dicek di dalam transaksi yang sama. */
+type SelfOrderGuard = { expectedTotalCents: number };
+
+/** `adminId` null = self order dari pelanggan (selalu lewat createSelfOrder). */
+export async function createOrder(adminId: number | null, input: CreateOrderInput, guard?: SelfOrderGuard) {
   const data = createOrderSchema.parse(input);
 
   for (let attempt = 1; ; attempt++) {
@@ -169,6 +179,19 @@ export async function createOrder(adminId: number, input: CreateOrderInput) {
           discordUsername: data.discordUsername,
           setAsDefault: data.setDiscordAsDefault,
         });
+        if (guard) {
+          // Baris pelanggan dikunci supaya batas ini tidak bisa dilewati dengan request bersamaan.
+          await tx.select({ id: tbCustomer.customerId }).from(tbCustomer).where(eq(tbCustomer.customerId, customerId)).for("update");
+          // FOR UPDATE membaca data terbaru; SELECT biasa memakai snapshot awal transaksi.
+          const open = await tx
+            .select({ id: tbOrder.orderId })
+            .from(tbOrder)
+            .where(and(eq(tbOrder.customerId, customerId), isNull(tbOrder.adminId), eq(tbOrder.orderStatus, "pending_payment")))
+            .for("update");
+          if (open.length >= MAX_OPEN_SELF_ORDERS) {
+            throw new ServiceError("Masih ada pesanan dengan UID ini yang belum dibayar. Selesaikan dulu atau hubungi admin.");
+          }
+        }
         const now = new Date();
         const orderCode = await generateOrderCode(tx, now);
         const [orderResult] = await tx.insert(tbOrder).values({
@@ -200,7 +223,12 @@ export async function createOrder(adminId: number, input: CreateOrderInput) {
           await insertItem(tx, orderId, accountIds.get(item.accountKey)!, item, context);
         }
         await recalcOrderTotal(tx, orderId);
-        return { orderId, orderCode };
+        const [saved] = await tx.select({ totalPrice: tbOrder.totalPrice }).from(tbOrder).where(eq(tbOrder.orderId, orderId));
+        const totalPrice = saved!.totalPrice;
+        if (guard && toCents(totalPrice) !== guard.expectedTotalCents) {
+          throw new ServiceError("Harga baru saja berubah. Muat ulang halaman lalu pesan lagi.");
+        }
+        return { orderId, orderCode, totalPrice };
       });
     } catch (err) {
       if (attempt < 3 && isOrderCodeConflict(err)) continue; // ulangi bila kode bentrok
@@ -209,14 +237,71 @@ export async function createOrder(adminId: number, input: CreateOrderInput) {
   }
 }
 
+/**
+ * Order yang dibuat pelanggan sendiri (halaman publik, tanpa login): satu akun game, tanpa produk
+ * harga manual. Data pelanggan lama (nama, Discord utama, TikTok) tidak pernah diubah dari sini,
+ * karena siapa pun bisa mengetik UID orang lain.
+ */
+export async function createSelfOrder(input: SelfOrderInput) {
+  const data = selfOrderSchema.parse(input);
+  const [manual] = await db
+    .select({ productName: viewActivePricelist.productName })
+    .from(viewActivePricelist)
+    .where(
+      and(
+        inArray(
+          viewActivePricelist.productId,
+          data.items.map((item) => item.productId),
+        ),
+        eq(viewActivePricelist.isManualPrice, 1),
+      ),
+    )
+    .limit(1);
+  if (manual) throw new ServiceError(`"${manual.productName}" hanya bisa dipesan lewat admin.`);
+
+  return createOrder(
+    null,
+    {
+      gameId: data.gameId,
+      customer: { gameUid: data.gameUid, customerName: data.customerName },
+      discordUserId: data.discordUserId ?? "",
+      discordUsername: data.discordUsername,
+      setDiscordAsDefault: false,
+      estimatedCompletion: "",
+      notes: "",
+      accounts: [{ key: "1", accountLabel: "Akun 1", gameUid: data.gameUid, gameServer: data.gameServer ?? "" }],
+      items: data.items.map((item) => ({ accountKey: "1", ...item, unitPrice: "", startDate: "" })),
+    },
+    { expectedTotalCents: data.expectedTotalCents },
+  );
+}
+
 // ------------------------------------------------------------------ baca order
 
-export type OrderListFilter = { status?: OrderStatus; q?: string; page?: number };
+export type OrderListFilter = {
+  status?: OrderStatus;
+  /** Hanya order dengan bukti pelanggan yang menunggu konfirmasi. */
+  needsReview?: boolean;
+  q?: string;
+  page?: number;
+};
 export const ORDER_PAGE_SIZE = 30;
+
+const hasPendingProof = sql<boolean>`EXISTS (SELECT 1 FROM tb_payment_submission WHERE tb_payment_submission.order_id = ${tbOrder.orderId} AND tb_payment_submission.submission_status = 'pending')`;
+
+/** Jumlah bukti pelanggan yang menunggu konfirmasi. */
+export async function countPendingProofs(): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(tbPaymentSubmission)
+    .where(eq(tbPaymentSubmission.submissionStatus, "pending"));
+  return row?.value ?? 0;
+}
 
 export async function listOrders(filter: OrderListFilter) {
   const conditions: SQL[] = [];
   if (filter.status) conditions.push(eq(tbOrder.orderStatus, filter.status));
+  if (filter.needsReview) conditions.push(hasPendingProof);
   const q = filter.q?.trim();
   if (q) {
     const pattern = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
@@ -224,7 +309,7 @@ export async function listOrders(filter: OrderListFilter) {
       or(
         like(tbOrder.orderCode, pattern),
         like(tbCustomer.customerName, pattern),
-        like(tbCustomer.contactValue, pattern),
+        like(tbCustomer.gameUid, pattern),
       )!,
     );
   }
@@ -241,9 +326,10 @@ export async function listOrders(filter: OrderListFilter) {
         totalPrice: tbOrder.totalPrice,
         estimatedCompletion: tbOrder.estimatedCompletion,
         customerName: tbCustomer.customerName,
-        contactType: tbCustomer.contactType,
-        contactValue: tbCustomer.contactValue,
+        customerUid: tbCustomer.gameUid,
         gameCode: tbGame.gameCode,
+        adminId: tbOrder.adminId,
+        hasPendingProof: hasPendingProof.mapWith(Boolean),
         accountCount: sql<number>`(SELECT COUNT(*) FROM tb_order_account WHERE tb_order_account.order_id = ${tbOrder.orderId})`.mapWith(
           Number,
         ),
@@ -277,11 +363,11 @@ export async function getOrderDetail(orderId: number) {
       notes: tbOrder.notes,
       gameId: tbOrder.gameId,
       gameName: tbGame.gameName,
+      /** null = self order dari pelanggan. */
       adminName: tbAdmin.adminName,
       customerId: tbCustomer.customerId,
       customerName: tbCustomer.customerName,
-      contactType: tbCustomer.contactType,
-      contactValue: tbCustomer.contactValue,
+      customerUid: tbCustomer.gameUid,
       tiktokUsername: tbCustomer.tiktokUsername,
       discordUserId: tbOrder.discordUserId,
       discordUsername: tbOrder.discordUsername,
@@ -289,12 +375,12 @@ export async function getOrderDetail(orderId: number) {
     .from(tbOrder)
     .innerJoin(tbCustomer, eq(tbCustomer.customerId, tbOrder.customerId))
     .innerJoin(tbGame, eq(tbGame.gameId, tbOrder.gameId))
-    .innerJoin(tbAdmin, eq(tbAdmin.adminId, tbOrder.adminId))
+    .leftJoin(tbAdmin, eq(tbAdmin.adminId, tbOrder.adminId))
     .where(eq(tbOrder.orderId, orderId))
     .limit(1);
   if (!order) return null;
 
-  const [accounts, details, [payment]] = await Promise.all([
+  const [accounts, details, [payment], submissions] = await Promise.all([
     db
       .select({
         orderAccountId: tbOrderAccount.orderAccountId,
@@ -342,9 +428,10 @@ export async function getOrderDetail(orderId: number) {
       .leftJoin(uploader, eq(uploader.adminId, tbPayment.uploadedBy))
       .where(eq(tbPayment.orderId, orderId))
       .limit(1),
+    listSubmissions(orderId),
   ]);
 
-  return { ...order, accounts, details, payment: payment ?? null };
+  return { ...order, accounts, details, payment: payment ?? null, submissions };
 }
 export type OrderDetail = NonNullable<Awaited<ReturnType<typeof getOrderDetail>>>;
 
@@ -393,6 +480,7 @@ export async function changeOrderStatus(orderId: number, status: OrderStatus) {
       );
     }
     await tx.update(tbOrder).set({ orderStatus: to }).where(eq(tbOrder.orderId, orderId));
+    if (to === "cancelled") await closePendingSubmissions(tx, orderId);
   });
 }
 

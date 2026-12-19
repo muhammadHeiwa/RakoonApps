@@ -5,7 +5,9 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DAILY_DAYS, MONTHLY_MONTHS } from "@/lib/dashboard";
-import { formatDateLabel, formatDateTimeLabel, formatRupiah } from "@/lib/format";
+import { formatDateLabel, formatDateTimeLabel, formatRating, formatRupiah } from "@/lib/format";
+import { TESTIMONIAL_STAGES } from "@/lib/constants";
+import { TESTIMONIAL_STAGE_LABELS } from "@/lib/testimonial";
 import { requireOwner } from "@/server/auth/session";
 import { getDashboard } from "@/server/services/dashboard";
 import { RevenueChart } from "./revenue-chart";
@@ -38,6 +40,18 @@ export default async function DashboardPage() {
           value={String(stats.pendingPayment)}
           href="/admin/orders?status=pending_payment"
         />
+        {TESTIMONIAL_STAGES.map((stage) => {
+          const { average, total } = stats.testimonials[stage];
+          return (
+            <StatTile
+              key={stage}
+              label={`Rating ${TESTIMONIAL_STAGE_LABELS[stage].toLowerCase()} bulan ini`}
+              value={average === null ? "-" : `${formatRating(average)} / 5`}
+              hint={`${total} testimoni`}
+              href={`/admin/testimoni?stage=${stage}`}
+            />
+          );
+        })}
       </div>
 
       <div className="mb-4 grid gap-4 xl:grid-cols-2">

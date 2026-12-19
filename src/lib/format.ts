@@ -76,6 +76,15 @@ export function formatRupiah(value: number | string | null | undefined): string 
   return `${sign}Rp${grouped}${frac ? `,${frac.padEnd(2, "0").slice(0, 2)}` : ""}`;
 }
 
+/**
+ * Rapikan nominal yang sedang diketik: "25000" → "Rp25.000", tanpa angka → "".
+ * Sen di akhir teks tempelan ("Rp25.000,00") dibuang; maksimal 10 digit.
+ */
+export function formatRupiahInput(text: string): string {
+  const digits = text.replace(/,\d*$/, "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 10);
+  return digits ? formatRupiah(digits) : "";
+}
+
 /** Label bulan dari `yyyy-MM`: `December 2026`. */
 export function formatMonthLabel(month: string): string {
   return format(toDate(`${month}-01`), "MMMM yyyy", { in: inJakarta });
@@ -105,6 +114,11 @@ const compactRupiah = new Intl.NumberFormat("id-ID", { notation: "compact", maxi
 /** Rupiah ringkas untuk sumbu grafik: `Rp150 rb`, `Rp1,2 jt`. Nilai lengkap tetap di tooltip/tabel. */
 export function formatRupiahCompact(value: number): string {
   return `Rp${compactRupiah.format(value)}`;
+}
+
+/** Rata-rata rating, 1 desimal: 4.666 → "4,7". */
+export function formatRating(value: number): string {
+  return value.toFixed(1).replace(".", ",");
 }
 
 const percentFormatter = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });

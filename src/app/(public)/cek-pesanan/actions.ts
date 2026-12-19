@@ -7,30 +7,32 @@ import { checkOrder, type OrderCheckResult } from "@/server/services/order-check
 
 export type OrderCheckState = {
   error?: string;
-  fieldErrors?: { orderCode?: string; contact?: string };
+  fieldErrors?: { orderCode?: string; gameUid?: string };
   result?: OrderCheckResult;
-  /** Kode yang dicari, untuk mengisi ulang form (kontak tidak dikembalikan). */
+  /** UID yang barusan cocok, dipakai form bukti pembayaran. Hanya diisi bila pesanan ditemukan. */
+  gameUid?: string;
+  /** Kode yang dicari, untuk mengisi ulang form. */
   orderCode?: string;
 };
 
-// Rate limit hanya menghitung pencarian GAGAL (kode/kontak tidak cocok).
+// Rate limit hanya menghitung pencarian GAGAL (kode/UID tidak cocok).
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_PER_IP = 10;
-const MAX_FAILED_PER_CODE = 5; // melindungi satu kode dari tebakan kontak dari banyak IP
+const MAX_FAILED_PER_CODE = 5; // melindungi satu kode dari tebakan UID dari banyak IP
 
-const NOT_FOUND = "Pesanan tidak ditemukan. Periksa kembali kode order dan nomor / email yang dipakai saat memesan.";
+const NOT_FOUND = "Pesanan tidak ditemukan. Periksa kembali kode order dan UID game utama yang didaftarkan saat memesan.";
 
 export async function checkOrderAction(_prev: OrderCheckState, formData: FormData): Promise<OrderCheckState> {
   const rawCode = String(formData.get("orderCode") ?? "").slice(0, 40);
   const parsed = orderCheckSchema.safeParse({
     orderCode: rawCode,
-    contact: String(formData.get("contact") ?? ""),
+    gameUid: String(formData.get("gameUid") ?? ""),
   });
   if (!parsed.success) {
     const fieldErrors: OrderCheckState["fieldErrors"] = {};
     for (const issue of parsed.error.issues) {
       const field = issue.path[0];
-      if ((field === "orderCode" || field === "contact") && !fieldErrors[field]) fieldErrors[field] = issue.message;
+      if ((field === "orderCode" || field === "gameUid") && !fieldErrors[field]) fieldErrors[field] = issue.message;
     }
     return { fieldErrors, orderCode: rawCode };
   }
@@ -46,11 +48,11 @@ export async function checkOrderAction(_prev: OrderCheckState, formData: FormDat
     };
   }
 
-  const result = await checkOrder({ orderCode: parsed.data.orderCode, contact: parsed.data.contact.value });
+  const result = await checkOrder({ orderCode: parsed.data.orderCode, gameUid: parsed.data.gameUid });
   if (!result) {
     hitRateLimit(ipKey, WINDOW_MS);
     hitRateLimit(codeKey, WINDOW_MS);
     return { error: NOT_FOUND, orderCode: parsed.data.orderCode };
   }
-  return { result, orderCode: result.orderCode };
+  return { result, orderCode: result.orderCode, gameUid: parsed.data.gameUid };
 }

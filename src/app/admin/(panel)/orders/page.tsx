@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,19 +12,26 @@ import { formatDateTimeLabel, formatRupiah } from "@/lib/format";
 import { ORDER_STATUS_META, type OrderStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/session";
-import { listOrders } from "@/server/services/order";
+import { countPendingProofs, listOrders } from "@/server/services/order";
 
 export const metadata: Metadata = { title: "Pesanan" };
+
+const REVIEW = "review"; // bukan status order: bukti pelanggan yang menunggu konfirmasi
 
 type SearchParams = Promise<{ status?: string; q?: string; page?: string }>;
 
 export default async function OrdersPage({ searchParams }: { searchParams: SearchParams }) {
   await requireAdmin();
   const params = await searchParams;
-  const status = ORDER_STATUSES.includes(params.status as OrderStatus) ? (params.status as OrderStatus) : undefined;
+  const orderStatus = ORDER_STATUSES.find((value) => value === params.status);
+  const needsReview = params.status === REVIEW;
+  const status = needsReview ? REVIEW : orderStatus;
   const q = (params.q ?? "").slice(0, 50);
   const page = Math.max(1, Number(params.page) || 1);
-  const { rows, total, pageSize } = await listOrders({ status, q, page });
+  const [{ rows, total, pageSize }, reviewCount] = await Promise.all([
+    listOrders({ status: orderStatus, needsReview, q, page }),
+    countPendingProofs(),
+  ]);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   const hrefWith = (next: { status?: string | null; page?: number }) => {
@@ -58,7 +66,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {[null, ...ORDER_STATUSES].map((value) => {
+        {[null, REVIEW, ...ORDER_STATUSES].map((value) => {
           const active = (value ?? undefined) === status;
           return (
             <Link
@@ -69,13 +77,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                 active ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface hover:bg-muted",
               )}
             >
-              {value ? ORDER_STATUS_META[value].label : "Semua"}
+              {value === null ? "Semua" : value === REVIEW ? `Perlu konfirmasi (${reviewCount})` : ORDER_STATUS_META[value as OrderStatus].label}
             </Link>
           );
         })}
         <form className="ml-auto flex gap-2" action="/admin/orders">
           {status ? <input type="hidden" name="status" value={status} /> : null}
-          <Input name="q" defaultValue={q} placeholder="Kode, nama, WA, atau email" className="w-56" aria-label="Cari pesanan" />
+          <Input name="q" defaultValue={q} placeholder="Kode, nama, atau UID game" className="w-56" aria-label="Cari pesanan" />
           <Button type="submit" variant="outline" size="icon" aria-label="Cari">
             <SearchIcon />
           </Button>
@@ -131,18 +139,21 @@ function OrderCard({ order }: { order: OrderRow }) {
           <p className="truncate font-mono text-sm font-semibold group-hover:text-primary">{order.orderCode}</p>
           <p className="text-xs text-muted-foreground">{formatDateTimeLabel(order.orderDate)}</p>
         </div>
-        <OrderStatusBadge status={order.orderStatus} />
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <OrderStatusBadge status={order.orderStatus} />
+          {order.hasPendingProof ? <Badge variant="info">Perlu konfirmasi</Badge> : null}
+        </div>
       </div>
 
       <div className="flex flex-col gap-1.5 text-sm">
         <p className="flex items-center gap-2">
           <UserIcon className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate font-medium">{order.customerName}</span>
-          <span className="truncate text-xs text-muted-foreground">{order.contactValue}</span>
+          <span className="truncate text-xs text-muted-foreground">{order.customerUid ? `UID ${order.customerUid}` : "UID belum diisi"}</span>
         </p>
         <p className="flex items-center gap-2 text-muted-foreground">
           <Gamepad2Icon className="size-4 shrink-0" />
-          {order.gameCode} · {order.accountCount} akun
+          {order.gameCode} · {order.accountCount} akun{order.adminId === null ? " · Self order" : ""}
         </p>
         <p className="flex items-center gap-2 text-muted-foreground">
           <ClockIcon className="size-4 shrink-0" />

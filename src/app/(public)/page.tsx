@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { getCatalog, listPublicGames } from "@/server/services/pricelist";
+import { listPublishedTestimonials } from "@/server/services/testimonial";
 import { Pricelist } from "./pricelist";
+import { TestimonialSection } from "./testimonial-section";
 
 export const metadata: Metadata = { title: "Pricelist" };
 
@@ -10,7 +12,7 @@ export default async function PricelistPage({ searchParams }: { searchParams: Pr
   const games = await listPublicGames();
   const requested = (await searchParams).game?.toUpperCase();
   const game = games.find((g) => g.gameCode === requested) ?? games[0];
-  const products = game ? await getCatalog(game.gameId) : [];
+  const [products, testimonials] = await Promise.all([game ? getCatalog(game.gameId) : [], listPublishedTestimonials()]);
 
   return (
     <>
@@ -42,7 +44,13 @@ export default async function PricelistPage({ searchParams }: { searchParams: Pr
       ) : null}
 
       {game ? (
-        <Pricelist key={game.gameCode} gameName={game.gameName} products={products} />
+        <Pricelist
+          key={game.gameCode}
+          gameId={game.gameId}
+          gameName={game.gameName}
+          products={products}
+          testimonials={<TestimonialSection testimonials={testimonials} />}
+        />
       ) : (
         <p className="py-16 text-center text-muted-foreground">Pricelist belum tersedia.</p>
       )}

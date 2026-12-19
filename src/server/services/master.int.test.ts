@@ -297,7 +297,7 @@ describe("hapus berantai & arsip kategori", () => {
     const unsold = await createProduct(product(root, { productName: "Event Sepi" }));
     await createOrder(2, {
       gameId: String(gameId),
-      customer: { contact: "0899 7777 1111", customerName: "Pelanggan Arsip" },
+      customer: { gameUid: "899 7777 1111", customerName: "Pelanggan Arsip" },
       discordUserId: "",
       discordUsername: "",
       setDiscordAsDefault: true,
@@ -380,7 +380,7 @@ describe("urutan isi paket", () => {
 
     const { orderId } = await createOrder(2, {
       gameId: String(gameId),
-      customer: { contact: "0899 7777 2222", customerName: "Pelanggan Urutan Paket" },
+      customer: { gameUid: "899 7777 2222", customerName: "Pelanggan Urutan Paket" },
       discordUserId: "",
       discordUsername: "",
       setDiscordAsDefault: true,

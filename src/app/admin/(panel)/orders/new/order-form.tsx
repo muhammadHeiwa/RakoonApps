@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format";
+import { GAME_UID_INPUT_MAX, gameUidSchema } from "@/lib/game-uid";
 import { handleActionResult } from "@/lib/form-result";
 import { GAME_SERVERS } from "@/lib/status";
 import { createOrderSchema, type CreateOrderInput } from "@/lib/validation/order";
@@ -34,12 +35,14 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
   const nextKey = useRef(2);
   const [customer, setCustomer] = useState<CustomerState>({ status: "unknown" });
   const [lookupPending, startLookup] = useTransition();
+  /** UID yang terakhir diisikan otomatis ke akun pertama. */
+  const [autoFilledUid, setAutoFilledUid] = useState("");
 
   const form = useForm({
     resolver: zodResolver(createOrderSchema),
     defaultValues: {
       gameId: String(games[0]?.gameId ?? ""),
-      customer: { contact: "", customerName: "", tiktokUsername: "" },
+      customer: { gameUid: "", customerName: "", tiktokUsername: "" },
       discordUserId: "",
       discordUsername: "",
       setDiscordAsDefault: true,
@@ -61,16 +64,27 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
   );
   const total = subtotals.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 
+  /** UID utama juga mengisi UID akun pertama, kecuali admin sudah mengisinya sendiri. */
+  const fillFirstAccountUid = (input: string) => {
+    const uid = gameUidSchema.safeParse(input);
+    const current = form.getValues("accounts.0.gameUid");
+    if (!uid.success || (current && current !== autoFilledUid)) return;
+    form.setValue("accounts.0.gameUid", uid.data);
+    form.clearErrors("accounts.0.gameUid");
+    setAutoFilledUid(uid.data);
+  };
+
   const lookupCustomer = () => {
-    const contact = form.getValues("customer.contact");
-    if (!contact.trim()) return;
+    const gameUid = form.getValues("customer.gameUid");
+    if (!gameUid.trim()) return;
+    fillFirstAccountUid(gameUid);
     startLookup(async () => {
-      const result = await findCustomerAction(contact);
+      const result = await findCustomerAction(gameUid);
       if (!result.ok) {
-        form.setError("customer.contact", { type: "server", message: result.error });
+        form.setError("customer.gameUid", { type: "server", message: result.error });
         return;
       }
-      form.clearErrors("customer.contact");
+      form.clearErrors("customer.gameUid");
       if (result.data) {
         form.setValue("customer.customerName", result.data.customerName);
         form.setValue("customer.tiktokUsername", result.data.tiktokUsername ?? "");
@@ -130,21 +144,22 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
           <CardHeader>
             <CardTitle>Pelanggan</CardTitle>
             <CardDescription>
-              Cari lewat nomor (WhatsApp atau nomor unik lain) atau email. Akun Discord disimpan per order dan terisi dari akun utama pelanggan; ganti bila pelanggan memakai akun lain.
+              Pelanggan dikenali dari UID game utamanya, yang juga dipakai untuk cek pesanan. Akun Discord disimpan per order dan terisi dari akun utama pelanggan; ganti bila pelanggan memakai akun lain.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
-            <FormField label="Nomor / Email" htmlFor="contact" error={errors.customer?.contact?.message}>
+            <FormField label="UID game utama" htmlFor="gameUid" error={errors.customer?.gameUid?.message}>
               <div className="flex gap-2">
                 <Input
-                  id="contact"
+                  id="gameUid"
+                  inputMode="numeric"
                   autoComplete="off"
                   autoCapitalize="none"
                   spellCheck={false}
-                  maxLength={100}
-                  placeholder="081234567890 atau nama@email.com"
-                  aria-invalid={!!errors.customer?.contact}
-                  {...form.register("customer.contact", {
+                  maxLength={GAME_UID_INPUT_MAX}
+                  placeholder="800123456"
+                  aria-invalid={!!errors.customer?.gameUid}
+                  {...form.register("customer.gameUid", {
                     onChange: () => customer.status !== "unknown" && setCustomer({ status: "unknown" }),
                     onBlur: lookupCustomer,
                   })}
@@ -164,7 +179,7 @@ export function OrderForm({ games, productsByGame }: { games: Game[]; productsBy
                   <UserPlusIcon className="size-4" /> Pelanggan baru
                 </p>
               ) : (
-                <p className="py-2 text-sm text-muted-foreground">{lookupPending ? "Mencari..." : "Isi nomor / email lalu cari."}</p>
+                <p className="py-2 text-sm text-muted-foreground">{lookupPending ? "Mencari..." : "Isi UID game lalu cari."}</p>
               )}
             </div>
             {customer.status !== "found" ? (

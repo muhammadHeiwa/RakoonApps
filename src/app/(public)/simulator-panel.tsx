@@ -1,6 +1,6 @@
 "use client";
 
-import { CopyIcon, MessageCircleIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CopyIcon, MessageCircleIcon, MinusIcon, PlusIcon, ShoppingCartIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,14 @@ export function SimulatorPanel({
   onQtyChange,
   onRemove,
   onClear,
+  onCheckout,
 }: {
   gameName: string;
   result: SimResult;
   onQtyChange: (product: SimProduct, qty: number) => void;
   onRemove: (productId: number) => void;
   onClear: () => void;
+  onCheckout: () => void;
 }) {
   const copy = async () => {
     try {
@@ -47,7 +49,7 @@ export function SimulatorPanel({
     <Card>
       <CardHeader>
         <CardTitle>Simulasi harga</CardTitle>
-        <p className="text-[13px] text-muted-foreground">Dihitung di browser Anda. Bukan tagihan.</p>
+        <p className="text-[13px] text-muted-foreground">Pilih produk, lalu pesan dan bayar langsung lewat QR.</p>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {result.rows.length === 0 ? (
@@ -98,7 +100,15 @@ export function SimulatorPanel({
         </div>
 
         <div className="flex flex-col gap-2">
-          <Button size="lg" onClick={orderViaDiscord} disabled={result.rows.length === 0}>
+          <Button size="lg" onClick={onCheckout} disabled={result.rows.length === 0 || result.manualCount > 0}>
+            <ShoppingCartIcon /> Pesan sekarang
+          </Button>
+          {result.manualCount > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Ada produk dengan harga menyesuaikan. Pesan lewat Discord supaya admin menentukan harganya, atau hapus produk itu untuk memesan langsung.
+            </p>
+          ) : null}
+          <Button variant="outline" size="lg" onClick={orderViaDiscord} disabled={result.rows.length === 0}>
             <MessageCircleIcon /> Pesan lewat Discord
           </Button>
           {result.rows.length > 0 ? (

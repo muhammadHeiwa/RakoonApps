@@ -1,6 +1,5 @@
 import "server-only";
 import ExcelJS from "exceljs";
-import { CONTACT_TYPE_LABEL } from "@/lib/contact";
 import { formatRupiah } from "@/lib/format";
 import { PROGRESS_TRACKING_LABELS } from "@/lib/progress";
 import { ORDER_STATUS_META, PAYMENT_METHOD_LABELS } from "@/lib/status";
@@ -159,10 +158,9 @@ export async function buildReportWorkbook(data: ReportData): Promise<Buffer> {
       { header: "Kode pesanan", kind: "text", value: (row) => row.orderCode },
       { header: "Tanggal pesan", kind: "datetime", value: (row) => row.orderDate },
       { header: "Pelanggan", kind: "text", value: (row) => row.customerName },
-      { header: "Jenis kontak", kind: "text", value: (row) => CONTACT_TYPE_LABEL[row.contactType] },
-      { header: "Kontak", kind: "text", value: (row) => row.contactValue },
+      { header: "UID game", kind: "text", value: (row) => row.customerUid },
       { header: "Username TikTok", kind: "text", value: (row) => row.tiktokUsername },
-      { header: "Admin pencatat", kind: "text", value: (row) => row.adminName },
+      { header: "Admin pencatat", kind: "text", value: (row) => row.adminName ?? "Self order" },
       { header: "Jumlah akun", kind: "integer", value: (row) => row.accountCount },
       { header: "Total", kind: "money", value: (row) => row.totalPrice },
       { header: "Metode bayar", kind: "text", value: (row) => (row.paymentMethod ? PAYMENT_METHOD_LABELS[row.paymentMethod] : null) },
@@ -230,8 +228,7 @@ export async function buildReportWorkbook(data: ReportData): Promise<Buffer> {
     "Pelanggan",
     [
       { header: "Nama", kind: "text", value: (row) => row.customerName },
-      { header: "Jenis kontak", kind: "text", value: (row) => CONTACT_TYPE_LABEL[row.contactType] },
-      { header: "Kontak", kind: "text", value: (row) => row.contactValue },
+      { header: "UID game", kind: "text", value: (row) => row.customerUid },
       { header: "Username TikTok", kind: "text", value: (row) => row.tiktokUsername },
       { header: "Jumlah pesanan", kind: "integer", value: (row) => row.orderCount },
       { header: "Total belanja", kind: "money", value: (row) => money(row.spentCents) },

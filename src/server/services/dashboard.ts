@@ -5,6 +5,7 @@ import { todayJakarta } from "@/lib/format";
 import { db } from "@/server/db";
 import { tbOrder, tbOrderDetail, tbPayment, tbProduct, viewMonthlyRevenue } from "@/server/db/schema";
 import { listOrders } from "./order";
+import { getTestimonialStats } from "./testimonial";
 
 /** Pendapatan harian: pembayaran per tanggal bayar, order batal tidak dihitung. */
 async function dailyRevenue(dates: string[]) {
@@ -72,7 +73,7 @@ export async function getDashboard(today: string = todayJakarta()) {
   const months = lastNMonths(today, MONTHLY_MONTHS);
   const monthStart = `${today.slice(0, 7)}-01 00:00:00`;
 
-  const [daily, monthly, top, recent, ordersThisMonth, ongoing, pendingPayment] = await Promise.all([
+  const [daily, monthly, top, recent, ordersThisMonth, ongoing, pendingPayment, testimonials] = await Promise.all([
     dailyRevenue(dates),
     monthlyRevenue(months),
     bestSellers(dates[0]!),
@@ -80,6 +81,7 @@ export async function getDashboard(today: string = todayJakarta()) {
     countOrders(and(ne(tbOrder.orderStatus, "cancelled"), gte(tbOrder.orderDate, monthStart))),
     countOrders(inArray(tbOrder.orderStatus, ["paid", "in_progress"])),
     countOrders(eq(tbOrder.orderStatus, "pending_payment")),
+    getTestimonialStats(monthStart),
   ]);
 
   const todayPoint = daily.at(-1)!;
@@ -97,6 +99,7 @@ export async function getDashboard(today: string = todayJakarta()) {
       ordersThisMonth,
       ongoing,
       pendingPayment,
+      testimonials,
     },
   };
 }

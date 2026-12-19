@@ -16,7 +16,7 @@ import { getCatalog } from "./pricelist";
 
 /**
  * Data untuk slash command Discord. Hanya kolom yang aman ditampilkan ke pelanggan:
- * tanpa catatan, kontak, UID game, bukti bayar, atau id tiket.
+ * tanpa catatan, UID game, bukti bayar, atau id tiket.
  */
 
 // ------------------------------------------------------------------ /cek-pesanan

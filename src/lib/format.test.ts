@@ -9,6 +9,7 @@ import {
   formatMonthLabel,
   formatRupiah,
   formatRupiahCompact,
+  formatRupiahInput,
 } from "./format";
 
 describe("format tanggal (Asia/Jakarta)", () => {
@@ -37,6 +38,20 @@ describe("formatRupiah", () => {
     expect(formatRupiah("1234567.50")).toBe("Rp1.234.567,50");
     expect(formatRupiah(null)).toBe("-");
   });
+});
+
+describe("formatRupiahInput", () => {
+  it.each([
+    ["", ""],
+    ["Rp", ""],
+    ["0", ""],
+    ["5", "Rp5"],
+    ["25000", "Rp25.000"],
+    ["Rp25.0000", "Rp250.000"],
+    ["Rp25.00", "Rp2.500"],
+    ["Rp 160.000,00", "Rp160.000"],
+    ["12345678901", "Rp1.234.567.890"],
+  ])("%s → %s", (input, expected) => expect(formatRupiahInput(input)).toBe(expected));
 });
 
 describe("label grafik", () => {

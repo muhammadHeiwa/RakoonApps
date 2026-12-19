@@ -33,13 +33,14 @@ import {
 
 import {
   ADMIN_ROLES,
-  CONTACT_TYPES,
   DETAIL_STATUSES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PROGRESS_STATUSES,
   PROGRESS_TRACKINGS,
   SERVICE_TYPES,
+  SUBMISSION_STATUSES,
+  TESTIMONIAL_STAGES,
   UNITS,
 } from "@/lib/constants";
 
@@ -162,9 +163,8 @@ export const tbCustomer = mysqlTable(
   {
     customerId: int("customer_id", { unsigned: true }).autoincrement().primaryKey(),
     customerName: varchar("customer_name", { length: 100 }).notNull(),
-    /** Identitas pelanggan: nomor (angka saja, 5–20 digit) atau email huruf kecil (src/lib/contact.ts). */
-    contactType: mysqlEnum("contact_type", CONTACT_TYPES).notNull(),
-    contactValue: varchar("contact_value", { length: 100 }).notNull(),
+    /** UID game utama = identitas pelanggan (src/lib/game-uid.ts). NULL = pelanggan lama yang belum dilengkapi. */
+    gameUid: varchar("game_uid", { length: 20 }),
     /** Default akun Discord (terakhir dipakai). Akun per order ada di tb_order. */
     discordId: varchar("discord_id", { length: 30 }),
     discordUsername: varchar("discord_username", { length: 50 }),
@@ -173,7 +173,7 @@ export const tbCustomer = mysqlTable(
     createdAt: datetime("created_at", { mode: "string" }).notNull().default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
-    unique("uq_customer_contact").on(table.contactValue),
+    unique("uq_customer_game_uid").on(table.gameUid),
     index("idx_customer_discord").on(table.discordId),
     index("idx_customer_tiktok").on(table.tiktokUsername),
   ],
@@ -191,8 +191,8 @@ export const tbOrder = mysqlTable(
     /** Akun Discord untuk order ini; dipakai semua tiket akun game-nya. */
     discordUserId: varchar("discord_user_id", { length: 30 }),
     discordUsername: varchar("discord_username", { length: 50 }),
+    /** Admin yang menginput; NULL = self order dari pelanggan. */
     adminId: int("admin_id", { unsigned: true })
-      .notNull()
       .references(() => tbAdmin.adminId, { onDelete: "restrict", onUpdate: "cascade" }),
     gameId: int("game_id", { unsigned: true })
       .notNull()
@@ -273,6 +273,54 @@ export const tbPayment = mysqlTable(
   (table) => [unique("uq_payment_order").on(table.orderId)],
 );
 
+/** Bukti pembayaran dari pelanggan (QR DANA) yang diperiksa admin sebelum menjadi tb_payment. */
+export const tbPaymentSubmission = mysqlTable(
+  "tb_payment_submission",
+  {
+    submissionId: int("submission_id", { unsigned: true }).autoincrement().primaryKey(),
+    orderId: int("order_id", { unsigned: true })
+      .notNull()
+      .references(() => tbOrder.orderId, { onDelete: "cascade", onUpdate: "cascade" }),
+    /** Nominal yang diketik pelanggan. */
+    amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+    /** Pindah ke tb_payment saat dikonfirmasi. */
+    proofPath: varchar("proof_path", { length: 255 }),
+    proofDeletedAt: datetime("proof_deleted_at", { mode: "string" }),
+    submissionStatus: mysqlEnum("submission_status", SUBMISSION_STATUSES).notNull().default("pending"),
+    rejectReason: varchar("reject_reason", { length: 255 }),
+    submittedAt: datetime("submitted_at", { mode: "string" }).notNull().default(sql`CURRENT_TIMESTAMP`),
+    reviewedBy: int("reviewed_by", { unsigned: true }).references(() => tbAdmin.adminId, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    reviewedAt: datetime("reviewed_at", { mode: "string" }),
+  },
+  (table) => [index("idx_submission_status").on(table.submissionStatus)],
+);
+
+/** Testimoni pelanggan dari Cek pesanan; tampil di pricelist setelah dipublikasikan admin. */
+export const tbTestimonial = mysqlTable(
+  "tb_testimonial",
+  {
+    testimonialId: int("testimonial_id", { unsigned: true }).autoincrement().primaryKey(),
+    orderId: int("order_id", { unsigned: true })
+      .notNull()
+      .references(() => tbOrder.orderId, { onDelete: "cascade", onUpdate: "cascade" }),
+    stage: mysqlEnum("stage", TESTIMONIAL_STAGES).notNull(),
+    /** 1-5, dijaga CHECK chk_testimonial_rating. */
+    rating: tinyint("rating").notNull(),
+    comment: varchar("comment", { length: 500 }),
+    /** NULL = tampil sebagai "Anonim". */
+    displayName: varchar("display_name", { length: 50 }),
+    isPublished: tinyint("is_published").notNull().default(0),
+    createdAt: datetime("created_at", { mode: "string" }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    unique("uq_testimonial_order_stage").on(table.orderId, table.stage),
+    index("idx_testimonial_published").on(table.isPublished, table.createdAt),
+  ],
+);
+
 export const tbProgressLog = mysqlTable(
   "tb_progress_log",
   {
@@ -311,7 +359,7 @@ export const viewActivePricelist = mysqlView("view_active_pricelist", {
 
 export const viewOrderCheck = mysqlView("view_order_check", {
   orderCode: varchar("order_code", { length: 20 }).notNull(),
-  contactValue: varchar("contact_value", { length: 100 }).notNull(),
+  gameUid: varchar("game_uid", { length: 20 }),
   orderDate: datetime("order_date", { mode: "string" }).notNull(),
   orderStatus: mysqlEnum("order_status", ORDER_STATUSES).notNull(),
   estimatedCompletion: datetime("estimated_completion", { mode: "string" }),

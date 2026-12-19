@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { buildCategoryTree, flattenTree } from "@/lib/category-tree";
-import type { ContactType, ProgressTracking } from "@/lib/constants";
+import type { ProgressTracking } from "@/lib/constants";
 import { datesBetween, monthsBetween } from "@/lib/report";
 import { toCents } from "@/lib/simulator";
 import type { OrderStatus, PaymentMethod } from "@/lib/status";
@@ -34,10 +34,10 @@ export type ReportTransaction = {
   orderDate: string;
   customerId: number;
   customerName: string;
-  contactType: ContactType;
-  contactValue: string;
+  customerUid: string | null;
   tiktokUsername: string | null;
-  adminName: string;
+  /** null = self order dari pelanggan. */
+  adminName: string | null;
   accountCount: number;
   totalPrice: string;
   paymentMethod: PaymentMethod | null;
@@ -64,8 +64,7 @@ export type BestSeller = { productId: number; productName: string; timesOrdered:
 export type ReportCustomer = {
   customerId: number;
   customerName: string;
-  contactType: ContactType;
-  contactValue: string;
+  customerUid: string | null;
   tiktokUsername: string | null;
   orderCount: number;
   spentCents: number;
@@ -159,8 +158,7 @@ export async function getReportData(input: ReportFilterInput): Promise<ReportDat
         orderDate: tbOrder.orderDate,
         customerId: tbCustomer.customerId,
         customerName: tbCustomer.customerName,
-        contactType: tbCustomer.contactType,
-        contactValue: tbCustomer.contactValue,
+        customerUid: tbCustomer.gameUid,
         tiktokUsername: tbCustomer.tiktokUsername,
         adminName: tbAdmin.adminName,
         accountCount,
@@ -171,7 +169,7 @@ export async function getReportData(input: ReportFilterInput): Promise<ReportDat
       })
       .from(tbOrder)
       .innerJoin(tbCustomer, eq(tbCustomer.customerId, tbOrder.customerId))
-      .innerJoin(tbAdmin, eq(tbAdmin.adminId, tbOrder.adminId))
+      .leftJoin(tbAdmin, eq(tbAdmin.adminId, tbOrder.adminId))
       .leftJoin(tbPayment, eq(tbPayment.orderId, tbOrder.orderId))
       .where(orderInFilter)
       .orderBy(asc(tbOrder.orderDate), asc(tbOrder.orderId)),
@@ -283,8 +281,7 @@ export async function getReportData(input: ReportFilterInput): Promise<ReportDat
     const customer = customersById.get(order.customerId) ?? {
       customerId: order.customerId,
       customerName: order.customerName,
-      contactType: order.contactType,
-      contactValue: order.contactValue,
+      customerUid: order.customerUid,
       tiktokUsername: order.tiktokUsername,
       orderCount: 0,
       spentCents: 0,

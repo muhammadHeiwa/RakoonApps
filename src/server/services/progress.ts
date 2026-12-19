@@ -135,6 +135,58 @@ export async function getProgressItem(orderDetailId: number) {
 export type ProgressItem = NonNullable<Awaited<ReturnType<typeof getProgressItem>>>;
 export type ProgressLogRow = ProgressItem["logs"][number];
 
+/**
+ * Progres item harian/mingguan satu order untuk Cek pesanan (dipanggil setelah kode + UID cocok).
+ * Catatan log dan nama admin TIDAK diambil: keduanya untuk internal.
+ */
+export async function getPublicProgress(orderId: number) {
+  const items = await db
+    .select({
+      orderDetailId: tbOrderDetail.orderDetailId,
+      accountLabel: tbOrderAccount.accountLabel,
+      productName: tbOrderDetail.productName,
+      progressTracking: tbProduct.progressTracking,
+      qty: tbOrderDetail.qty,
+      startDate: tbOrderDetail.startDate,
+      endDate: tbOrderDetail.endDate,
+      detailStatus: tbOrderDetail.detailStatus,
+    })
+    .from(tbOrderDetail)
+    .innerJoin(tbProduct, eq(tbProduct.productId, tbOrderDetail.productId))
+    .innerJoin(tbOrderAccount, eq(tbOrderAccount.orderAccountId, tbOrderDetail.orderAccountId))
+    .where(
+      and(
+        eq(tbOrderDetail.orderId, orderId),
+        inArray(tbProduct.progressTracking, TRACKED),
+        ne(tbOrderDetail.detailStatus, "cancelled"),
+      ),
+    )
+    .orderBy(asc(tbOrderAccount.orderAccountId), asc(tbOrderDetail.orderDetailId));
+  if (items.length === 0) return [];
+
+  const logs = await db
+    .select({
+      orderDetailId: tbProgressLog.orderDetailId,
+      logDate: tbProgressLog.logDate,
+      progressStatus: tbProgressLog.progressStatus,
+    })
+    .from(tbProgressLog)
+    .where(
+      inArray(
+        tbProgressLog.orderDetailId,
+        items.map((item) => item.orderDetailId),
+      ),
+    )
+    .orderBy(asc(tbProgressLog.logDate));
+  return items.map((item) => ({
+    ...item,
+    logs: logs
+      .filter((log) => log.orderDetailId === item.orderDetailId)
+      .map(({ logDate, progressStatus }) => ({ logDate, progressStatus })),
+  }));
+}
+export type PublicProgressItem = Awaited<ReturnType<typeof getPublicProgress>>[number];
+
 // ------------------------------------------------------------------ ubah
 
 type LockedItem = {

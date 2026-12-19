@@ -68,6 +68,23 @@ describe("retensi bukti pembayaran", () => {
     expect((await cleanupProofs(conn, root)).due).toBe(0);
   });
 
+  it("bukti pelanggan: yang ditolak dihapus, yang masih menunggu tidak", async () => {
+    await writeFile(path.join(root, "2026/12/tolak.webp"), "x");
+    await writeFile(path.join(root, "2026/12/tunggu.webp"), "x");
+    await conn.query(
+      `INSERT INTO tb_payment_submission (order_id, amount, proof_path, submission_status, submitted_at) VALUES
+       (2, 1000, '2026/12/tolak.webp', 'rejected', NOW() - INTERVAL 41 DAY),
+       (2, 1000, '2026/12/tunggu.webp', 'pending', NOW() - INTERVAL 41 DAY)`,
+    );
+    try {
+      expect(await cleanupProofs(conn, root)).toEqual({ due: 2, deleted: 2, missing: 0, failed: [] });
+      expect(existsSync(path.join(root, "2026/12/tolak.webp"))).toBe(false);
+      expect(existsSync(path.join(root, "2026/12/tunggu.webp"))).toBe(true);
+    } finally {
+      await conn.query("DELETE FROM tb_payment_submission WHERE tb_payment_submission.order_id = 2");
+    }
+  });
+
   it("dry-run hanya menghitung", async () => {
     expect((await cleanupProofs(conn, root, { dryRun: true })).due).toBe(1);
     expect(existsSync(path.join(root, "2026/12/lama.webp"))).toBe(true);

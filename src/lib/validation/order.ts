@@ -5,8 +5,10 @@
  */
 import { z } from "zod";
 import { DETAIL_STATUSES, ORDER_STATUSES, PAYMENT_METHODS } from "@/lib/constants";
-import { contactSchema } from "@/lib/contact";
+import { gameUidSchema } from "@/lib/game-uid";
+import { MAX_SIM_QTY } from "@/lib/simulator";
 import { isValidTiktok, normalizeTiktok } from "@/lib/tiktok";
+import { orderCodeSchema } from "@/lib/validation/order-check";
 
 const MONEY_RE = /^\d{1,10}(\.\d{1,2})?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,15 +51,18 @@ export const tiktokSchema = z
 
 // ------------------------------------------------------------------ pelanggan
 /**
- * Identitas pelanggan = kontak (nomor atau email, `{ type, value }` setelah parse).
+ * Identitas pelanggan = UID game utama. UID tiap akun di order diisi terpisah (accountSchema).
  * Akun Discord disimpan per order (lihat discordAccountFields).
  */
 export const customerSchema = z.object({
-  contact: contactSchema,
+  gameUid: gameUidSchema,
   customerName: requiredText("Nama pelanggan", 100),
   tiktokUsername: tiktokSchema.optional().transform((v) => v ?? null),
 });
 export type CustomerInput = z.input<typeof customerSchema>;
+
+export const customerUidSchema = customerSchema.pick({ gameUid: true });
+export type CustomerUidInput = z.input<typeof customerUidSchema>;
 
 // ------------------------------------------------------------------ akun Discord order
 export const DISCORD_USER_ID_RE = /^\d{17,20}$/;
@@ -139,6 +144,35 @@ export const createOrderSchema = z
 export type CreateOrderInput = z.input<typeof createOrderSchema>;
 export type CreateOrderData = z.output<typeof createOrderSchema>;
 
+// ------------------------------------------------------------------ self order (publik)
+/** Data yang diisi pelanggan sendiri. Username Discord wajib karena itu satu-satunya jalur kontak. */
+export const selfOrderContactSchema = z.object({
+  gameUid: gameUidSchema,
+  customerName: requiredText("Nama", 100),
+  gameServer: optionalText("Server", 20),
+  discordUsername: z
+    .string()
+    .transform((v) => v.trim().replace(/^@+/, "").toLowerCase())
+    .pipe(
+      z
+        .string()
+        .min(1, { error: "Username Discord wajib diisi.", abort: true })
+        .regex(/^[a-z0-9._]{2,32}$/, "Username Discord 2–32 karakter: huruf, angka, titik, atau garis bawah."),
+    ),
+  discordUserId: discordAccountFields.discordUserId,
+});
+
+export const selfOrderSchema = selfOrderContactSchema.extend({
+  gameId: id,
+  /** Total yang dilihat pelanggan (sen); order ditolak bila harga sudah berubah. */
+  expectedTotalCents: z.number().int().positive(),
+  items: z
+    .array(z.object({ productId: id, qty: z.number().int().min(1).max(MAX_SIM_QTY) }))
+    .min(1, "Pilih minimal 1 produk.")
+    .max(50, "Maksimal 50 produk per pesanan."),
+});
+export type SelfOrderInput = z.input<typeof selfOrderSchema>;
+
 export const orderInfoSchema = z.object({
   ...discordAccountFields,
   estimatedCompletion: optionalDateTimeLocal,
@@ -152,5 +186,18 @@ export const detailStatusSchema = z.enum(DETAIL_STATUSES);
 // ------------------------------------------------------------------ pembayaran
 export const MAX_PROOF_BYTES = 10 * 1024 * 1024;
 export const ACCEPTED_PROOF_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+/** Bukti dari pelanggan. Nominal boleh diketik "Rp45.000" / "45000" (rupiah bulat). */
+export const paymentProofSchema = z.object({
+  orderCode: orderCodeSchema,
+  gameUid: gameUidSchema,
+  amount: z
+    .string()
+    .transform((v) => v.replace(/^\s*rp/i, "").replace(/[\s.]/g, ""))
+    .pipe(z.string().regex(/^[1-9]\d{0,9}$/, "Isi nominal yang dibayar, mis. 45000.")),
+});
+export type PaymentProofInput = z.input<typeof paymentProofSchema>;
+
+export const rejectReasonSchema = requiredText("Alasan", 255);
 
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS, { error: "Pilih metode pembayaran." });

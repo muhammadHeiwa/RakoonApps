@@ -12,6 +12,7 @@ import {
 } from "@/server/proof-storage";
 import { ServiceError, toServiceError } from "./errors";
 import { randomOrderSuffix } from "./order-code";
+import { hasPendingSubmission } from "./payment-submission";
 
 export function validateProofFile(file: unknown): asserts file is File {
   if (!(file instanceof File) || file.size === 0) throw new ServiceError("Pilih file bukti pembayaran.");
@@ -19,6 +20,20 @@ export function validateProofFile(file: unknown): asserts file is File {
   if (!(ACCEPTED_PROOF_TYPES as readonly string[]).includes(file.type)) {
     throw new ServiceError("Bukti harus berupa gambar JPG, PNG, atau WebP.");
   }
+}
+
+export async function proofToWebp(file: File): Promise<Buffer> {
+  try {
+    return await convertProofToWebp(Buffer.from(await file.arrayBuffer()));
+  } catch {
+    throw new ServiceError("File bukan gambar yang valid.");
+  }
+}
+
+/** Path relatif baru untuk file bukti, mis. "2026/12/KRD20261213001ANB9P-X7K2QD.webp". */
+export function newProofPath(orderCode: string): string {
+  const [year, month] = formatDateData(new Date()).split("-");
+  return `${year}/${month}/${orderCode}-${randomOrderSuffix(6)}.webp`;
 }
 
 /**
@@ -29,13 +44,7 @@ export function validateProofFile(file: unknown): asserts file is File {
 export async function recordPayment(orderId: number, adminId: number, method: unknown, file: unknown) {
   const paymentMethod = paymentMethodSchema.parse(method);
   validateProofFile(file);
-
-  let webp: Buffer;
-  try {
-    webp = await convertProofToWebp(Buffer.from(await file.arrayBuffer()));
-  } catch {
-    throw new ServiceError("File bukan gambar yang valid.");
-  }
+  const webp = await proofToWebp(file);
 
   let writtenPath: string | null = null;
   try {
@@ -50,9 +59,11 @@ export async function recordPayment(orderId: number, adminId: number, method: un
         .where(eq(tbPayment.orderId, orderId))
         .limit(1);
       if (existing) throw new ServiceError("Order ini sudah punya pembayaran.");
+      if (await hasPendingSubmission(tx, orderId)) {
+        throw new ServiceError("Ada bukti dari pelanggan yang menunggu. Konfirmasi atau tolak dulu.");
+      }
 
-      const [year, month] = formatDateData(new Date()).split("-");
-      const relativePath = `${year}/${month}/${order.orderCode}-${randomOrderSuffix(6)}.webp`;
+      const relativePath = newProofPath(order.orderCode);
       await writeProofFile(relativePath, webp);
       writtenPath = relativePath;
 

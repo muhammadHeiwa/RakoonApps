@@ -104,13 +104,12 @@ CREATE TABLE tb_admin (
 CREATE TABLE tb_customer (
     customer_id      INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     customer_name    VARCHAR(100) NOT NULL,
-    contact_type     ENUM('number','email') NOT NULL,   -- set automatically from contact_value
-    contact_value    VARCHAR(100) NOT NULL,             -- number (digits only, 5-20, prefix as typed) or lowercase email; customer identity
+    game_uid         VARCHAR(20)  NULL,                 -- main game UID (digits only, 5-20), customer identity; NULL = old customer, not filled in yet
     discord_id       VARCHAR(30)  NULL,                 -- default: Discord account used most recently
     discord_username VARCHAR(50)  NULL,
     tiktok_username  VARCHAR(50)  NULL,                 -- optional, stored without "@", lowercase
     created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_customer_contact UNIQUE (contact_value),
+    CONSTRAINT uq_customer_game_uid UNIQUE (game_uid),
     INDEX idx_customer_discord (discord_id),
     INDEX idx_customer_tiktok (tiktok_username)
 ) ENGINE=InnoDB;
@@ -125,7 +124,7 @@ CREATE TABLE tb_order (
     customer_id              INT UNSIGNED  NOT NULL,
     discord_user_id          VARCHAR(30)   NULL,            -- Discord account for this order (all its tickets)
     discord_username         VARCHAR(50)   NULL,
-    admin_id                 INT UNSIGNED  NOT NULL,        -- admin who entered the order
+    admin_id                 INT UNSIGNED  NULL,            -- admin who entered the order; NULL = self order by the customer
     game_id                  INT UNSIGNED  NOT NULL,
     order_date               DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     total_price              DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -196,6 +195,26 @@ CREATE TABLE tb_payment (
         ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+-- Payment proof sent by the customer (DANA static QR), waiting for an admin.
+-- Approved -> the app inserts tb_payment, which fires the trigger below.
+CREATE TABLE tb_payment_submission (
+    submission_id     INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id          INT UNSIGNED  NOT NULL,
+    amount            DECIMAL(12,2) NOT NULL,           -- amount typed by the customer
+    proof_path        VARCHAR(255)  NULL,               -- moves to tb_payment when approved
+    proof_deleted_at  DATETIME      NULL,
+    submission_status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+    reject_reason     VARCHAR(255)  NULL,               -- shown to the customer
+    submitted_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_by       INT UNSIGNED  NULL,               -- admin_id
+    reviewed_at       DATETIME      NULL,
+    CONSTRAINT fk_submission_order FOREIGN KEY (order_id) REFERENCES tb_order (order_id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_submission_admin FOREIGN KEY (reviewed_by) REFERENCES tb_admin (admin_id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+    INDEX idx_submission_status (submission_status)
+) ENGINE=InnoDB;
+
 -- Uploading the payment proof marks the order as paid
 DELIMITER //
 CREATE TRIGGER trg_payment_after_insert
@@ -208,6 +227,24 @@ BEGIN
       AND tb_order.order_status = 'pending_payment';
 END//
 DELIMITER ;
+
+-- Customer testimonial from the order check page, one per stage per order:
+-- 'paid' = order process & service, 'completed' = boosting result.
+CREATE TABLE tb_testimonial (
+    testimonial_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id       INT UNSIGNED NOT NULL,
+    stage          ENUM('paid','completed') NOT NULL,
+    rating         TINYINT      NOT NULL,
+    comment        VARCHAR(500) NULL,
+    display_name   VARCHAR(50)  NULL,                   -- NULL = shown as "Anonim"
+    is_published   TINYINT(1)   NOT NULL DEFAULT 0,     -- moderated by an admin
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_testimonial_order_stage UNIQUE (order_id, stage),
+    CONSTRAINT chk_testimonial_rating CHECK (rating BETWEEN 1 AND 5),
+    CONSTRAINT fk_testimonial_order FOREIGN KEY (order_id) REFERENCES tb_order (order_id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    INDEX idx_testimonial_published (is_published, created_at)
+) ENGINE=InnoDB;
 
 -- Progress log for products with progress_tracking 'daily' (one row per day)
 -- or 'weekly' (one row per week; log_date = first day of that week = start_date + 7 x (n-1))
@@ -265,10 +302,10 @@ WHERE tb_product.is_active = 1
   AND tb_game.is_active = 1
   AND (tb_product.patch_id IS NULL OR tb_patch.is_active = 1);
 
--- Order lookup for customers (filter by order_code + contact_value)
+-- Order lookup for customers (filter by order_code + main game UID)
 CREATE VIEW view_order_check AS
 SELECT tb_order.order_code,
-       tb_customer.contact_value,
+       tb_customer.game_uid,
        tb_order.order_date,
        tb_order.order_status,
        tb_order.estimated_completion,
@@ -425,9 +462,9 @@ INSERT INTO tb_admin (username, password_hash, admin_name, role) VALUES
 ('owner', '$2y$10$contohhashbcryptbukanpasswordasli', 'Pemilik Toko', 'owner'),
 ('admin', '$2y$10$contohhashbcryptbukanpasswordasli', 'Admin Utama', 'admin');
 
-INSERT INTO tb_customer (customer_name, contact_type, contact_value, discord_id, discord_username, tiktok_username) VALUES
-('Budi',  'number', '081234567890', '100000000000000001', 'budi_trailblazer', 'budi.trailblazer'),
-('Sinta', 'email', 'sinta.hsr@example.com', '100000000000000002', 'sinta.hsr', NULL);
+INSERT INTO tb_customer (customer_name, game_uid, discord_id, discord_username, tiktok_username) VALUES
+('Budi',  '800123456', '100000000000000001', 'budi_trailblazer', 'budi.trailblazer'),
+('Sinta', '801112223', '100000000000000002', 'sinta.hsr', NULL);
 
 -- Budi's order: 2 accounts in a single order
 INSERT INTO tb_order (order_code, customer_id, discord_user_id, discord_username, admin_id, game_id, order_date, total_price, estimated_completion, order_status) VALUES
@@ -487,4 +524,4 @@ INSERT INTO tb_progress_log (order_detail_id, log_date, progress_status, notes, 
 
 -- Customer order lookup
 -- SELECT * FROM view_order_check
--- WHERE view_order_check.order_code = 'KRD20261205001ANB9P' AND view_order_check.contact_value = '081234567890';
+-- WHERE view_order_check.order_code = 'KRD20261205001ANB9P' AND view_order_check.game_uid = '800123456';

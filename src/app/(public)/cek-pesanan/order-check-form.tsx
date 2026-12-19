@@ -9,6 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { formatDateTimeLabel, formatRupiah } from "@/lib/format";
 import type { OrderCheckResult } from "@/server/services/order-check";
+import { PaymentPanel } from "../payment-panel";
+import { OrderProgress } from "./order-progress";
+import { TestimonialDialog } from "./testimonial-dialog";
 import { checkOrderAction, type OrderCheckState } from "./actions";
 
 export function OrderCheckForm() {
@@ -35,18 +38,19 @@ export function OrderCheckForm() {
                 className="h-11 uppercase"
               />
             </FormField>
-            <FormField label="Nomor / Email" htmlFor="contact" error={state.fieldErrors?.contact}>
+            <FormField label="UID game" htmlFor="gameUid" error={state.fieldErrors?.gameUid}>
               <Input
-                id="contact"
-                name="contact"
+                id="gameUid"
+                name="gameUid"
                 type="text"
-                placeholder="08xxxxxxxxxx atau nama@email.com"
+                inputMode="numeric"
+                placeholder="800123456"
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                maxLength={100}
+                maxLength={40}
                 required
-                aria-invalid={state.fieldErrors?.contact ? true : undefined}
+                aria-invalid={state.fieldErrors?.gameUid ? true : undefined}
                 className="h-11"
               />
             </FormField>
@@ -62,12 +66,12 @@ export function OrderCheckForm() {
         </CardContent>
       </Card>
 
-      {state.result ? <OrderCheckResultView result={state.result} /> : null}
+      {state.result ? <OrderCheckResultView result={state.result} gameUid={state.gameUid ?? ""} /> : null}
     </>
   );
 }
 
-function OrderCheckResultView({ result }: { result: OrderCheckResult }) {
+function OrderCheckResultView({ result, gameUid }: { result: OrderCheckResult; gameUid: string }) {
   return (
     <Card aria-live="polite">
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-2">
@@ -104,6 +108,30 @@ function OrderCheckResultView({ result }: { result: OrderCheckResult }) {
             </ul>
           </section>
         ))}
+
+        {result.progress.length > 0 ? <OrderProgress items={result.progress} today={result.today} /> : null}
+
+        {result.payment && Number(result.total) > 0 ? (
+          <div className="border-t border-border pt-5">
+            <PaymentPanel
+              key={`${result.orderCode}-${result.payment.status}`}
+              orderCode={result.orderCode}
+              gameUid={gameUid}
+              totalPrice={result.total}
+              payment={result.payment}
+              autoCancel={result.autoCancel}
+            />
+          </div>
+        ) : null}
+
+        {result.testimonialStage ? (
+          <TestimonialDialog
+            key={`${result.orderCode}-${result.testimonialStage}`}
+            orderCode={result.orderCode}
+            gameUid={gameUid}
+            stage={result.testimonialStage}
+          />
+        ) : null}
       </CardContent>
     </Card>
   );

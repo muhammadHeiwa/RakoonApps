@@ -1,22 +1,35 @@
 "use client";
 
 import { CalculatorIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { CatalogSections, CatalogToolbar, useCatalogFilter } from "@/components/catalog/catalog-browser";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { CatalogProduct } from "@/lib/catalog";
 import { centsToRupiah, removeLine, setLineQty, simulate, unitLabel, upsertLine, type SimLine } from "@/lib/simulator";
+import { CheckoutDialog } from "./checkout-dialog";
 import { ProductDetailDialog } from "./product-detail-dialog";
 import { SimulatorPanel } from "./simulator-panel";
 
-/** Pricelist + simulasi harga. Semua perhitungan di browser; tidak ada yang dikirim ke server. */
-export function Pricelist({ gameName, products }: { gameName: string; products: CatalogProduct[] }) {
+/** Pricelist + simulasi harga (dihitung di browser). Data baru dikirim ke server saat pelanggan membuat pesanan. */
+export function Pricelist({
+  gameId,
+  gameName,
+  products,
+  testimonials,
+}: {
+  gameId: number;
+  gameName: string;
+  products: CatalogProduct[];
+  /** "Kata mereka": di bawah panel simulasi (desktop) atau di bawah daftar produk (HP). */
+  testimonials?: ReactNode;
+}) {
   const filter = useCatalogFilter(products);
   const [lines, setLines] = useState<SimLine[]>([]);
   const [detail, setDetail] = useState<CatalogProduct | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   const byId = useMemo(() => new Map(products.map((p) => [p.productId, p])), [products]);
   const qtyById = new Map(lines.map((line) => [line.productId, line.qty]));
@@ -29,6 +42,10 @@ export function Pricelist({ gameName, products }: { gameName: string; products: 
       onQtyChange={(product, qty) => setLines((current) => setLineQty(current, product, qty))}
       onRemove={(productId) => setLines((current) => removeLine(current, productId))}
       onClear={() => setLines([])}
+      onCheckout={() => {
+        setSheetOpen(false);
+        setCheckoutOpen(true);
+      }}
     />
   );
 
@@ -53,9 +70,14 @@ export function Pricelist({ gameName, products }: { gameName: string; products: 
         />
       </div>
 
-      {/* Desktop: panel di samping */}
+      <div className="lg:hidden">{testimonials}</div>
+
+      {/* Desktop: panel di samping, testimoni di bawahnya. Kolom bisa digulir sendiri bila lebih tinggi dari layar. */}
       <aside className="hidden lg:block">
-        <div className="sticky top-4">{panel}</div>
+        <div className="sticky top-0 -mx-4 flex max-h-dvh flex-col gap-4 overflow-y-auto px-4 pb-6">
+          {panel}
+          {testimonials}
+        </div>
       </aside>
 
       {/* Mobile: bar di bawah + panel dalam dialog */}
@@ -74,6 +96,18 @@ export function Pricelist({ gameName, products }: { gameName: string; products: 
           {panel}
         </DialogContent>
       </Dialog>
+
+      {checkoutOpen ? (
+        <CheckoutDialog
+          gameId={gameId}
+          gameName={gameName}
+          result={result}
+          onClose={(ordered) => {
+            setCheckoutOpen(false);
+            if (ordered) setLines([]);
+          }}
+        />
+      ) : null}
 
       {detail ? (
         <ProductDetailDialog

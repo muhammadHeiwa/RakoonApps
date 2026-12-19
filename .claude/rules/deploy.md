@@ -18,5 +18,6 @@ paths:
 - Cron harian:
   1. `mysqldump` + salin folder bukti ke lokasi di luar VPS.
   2. Hapus file bukti yang lebih dari 40 hari, lalu update `tb_payment` (lihat `database.md`).
+- Cron tiap jam: batalkan self order yang belum dibayar 24 jam (`scripts/cancel-unpaid-orders.ts`).
 - Firewall ufw (port 22, 80, 443) dan fail2ban.
 - Secret (token Discord, `SESSION_SECRET`, kredensial DB) disimpan sebagai GitHub Secrets / file `.env` di VPS, tidak pernah di-commit.

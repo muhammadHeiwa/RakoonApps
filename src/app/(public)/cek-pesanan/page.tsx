@@ -12,7 +12,7 @@ export default function OrderCheckPage() {
       <div>
         <h1 className="text-[28px]">Cek pesanan</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Masukkan kode order dan nomor / email yang dipakai saat memesan. Keduanya harus cocok.
+          Masukkan kode order dan UID game utama yang didaftarkan saat memesan. Keduanya harus cocok.
         </p>
       </div>
       <OrderCheckForm />

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DetailStatusBadge, OrderStatusBadge } from "@/components/order-status-badge";
 import { PageHeader } from "@/components/page-header";
+import { ProgressBar } from "@/components/progress/progress-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,7 +19,6 @@ import {
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/session";
 import { listProgressItems, PROGRESS_LIST_LIMIT, type ProgressListItem, type ProgressScope } from "@/server/services/progress";
-import { ProgressBar } from "./progress-bar";
 
 export const metadata: Metadata = { title: "Log progres" };
 

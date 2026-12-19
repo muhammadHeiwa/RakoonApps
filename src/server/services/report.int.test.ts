@@ -15,9 +15,9 @@ const today = todayJakarta();
 let paidCode: string;
 let cancelledCode: string;
 
-const order = (contact: string, items: CreateOrderInput["items"]): CreateOrderInput => ({
+const order = (gameUid: string, items: CreateOrderInput["items"]): CreateOrderInput => ({
   gameId: "1",
-  customer: { contact, customerName: "Pelanggan Laporan", tiktokUsername: "laporan.tt" },
+  customer: { gameUid, customerName: "Pelanggan Laporan", tiktokUsername: "laporan.tt" },
   discordUserId: "",
   discordUsername: "",
   setDiscordAsDefault: true,
@@ -49,7 +49,7 @@ beforeAll(async () => {
   // Pesanan lunas: 2 x Planet A Area 1 (10.000) + paket 25.000 (dipecah jadi baris anak berharga 0).
   const paid = await createOrder(
     2,
-    order("laporan@example.com", [
+    order("899555501", [
       { accountKey: "a", productId: "1", qty: "2", unitPrice: "", startDate: "" },
       { accountKey: "a", productId: String(packageId), qty: "1", unitPrice: "", startDate: today },
     ]),
@@ -61,7 +61,7 @@ beforeAll(async () => {
   // Pesanan dibatalkan.
   const cancelled = await createOrder(
     2,
-    order("laporan@example.com", [{ accountKey: "a", productId: "1", qty: "1", unitPrice: "", startDate: "" }]),
+    order("899555501", [{ accountKey: "a", productId: "1", qty: "1", unitPrice: "", startDate: "" }]),
   );
   cancelledCode = cancelled.orderCode;
   await changeOrderStatus(cancelled.orderId, "cancelled");
@@ -73,7 +73,7 @@ afterAll(async () => {
 });
 
 describe("getReportData", () => {
-  it("bawaan tanpa dibatalkan; transaksi berisi kontak, TikTok, admin, pembayaran", async () => {
+  it("bawaan tanpa dibatalkan; transaksi berisi UID game, TikTok, admin, pembayaran", async () => {
     const data = await getReportData({ from: today, to: today, statuses: ["pending_payment", "paid", "in_progress", "completed"] });
     const codes = data.transactions.map((t) => t.orderCode);
     expect(codes).toContain(paidCode);
@@ -81,8 +81,7 @@ describe("getReportData", () => {
 
     const paid = data.transactions.find((t) => t.orderCode === paidCode)!;
     expect(paid).toMatchObject({
-      contactType: "email",
-      contactValue: "laporan@example.com",
+      customerUid: "899555501",
       tiktokUsername: "laporan.tt",
       adminName: "Admin Utama",
       accountCount: 1,
@@ -123,7 +122,7 @@ describe("getReportData", () => {
     const area1 = data.bestSellers.find((b) => b.productName === "Planet A - Area 1")!;
     expect(area1.totalQty).toBeGreaterThanOrEqual(2);
 
-    const customer = data.customers.find((c) => c.contactValue === "laporan@example.com")!;
+    const customer = data.customers.find((c) => c.customerUid === "899555501")!;
     expect(customer).toMatchObject({ orderCount: 1, spentCents: 4500000, tiktokUsername: "laporan.tt" });
   });
 

@@ -4,20 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DetailStatusBadge, OrderStatusBadge } from "@/components/order-status-badge";
 import { PageHeader } from "@/components/page-header";
+import { ProgressBar } from "@/components/progress/progress-bar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateLabel, todayJakarta } from "@/lib/format";
-import {
-  buildCalendarMonths,
-  daysBetweenInclusive,
-  itemPeriod,
-  lastLoggableDate,
-  trackedEndDate,
-  weeklySlots,
-} from "@/lib/progress";
+import { buildCalendarMonths, progressSummary } from "@/lib/progress";
 import { requireAdmin } from "@/server/auth/session";
 import { isDiscordConfigured } from "@/server/discord/client";
 import { getProgressItem } from "@/server/services/progress";
-import { ProgressBar } from "../progress-bar";
 import { ProgressCalendar } from "./progress-calendar";
 import { WeeklySlots } from "./weekly-slots";
 
@@ -33,26 +26,7 @@ export default async function ProgressDetailPage({ params }: { params: Promise<{
   const today = todayJakarta();
   const weekly = item.progressTracking === "weekly";
   const unit = weekly ? "minggu" : "hari";
-  const period = weekly
-    ? item.startDate
-      ? { startDate: item.startDate, endDate: item.endDate ?? trackedEndDate("weekly", item.startDate, item.qty)! }
-      : null
-    : itemPeriod(item.startDate, item.endDate, item.qty);
-  const slots = weekly && item.startDate ? weeklySlots(item.startDate, item.qty) : [];
-  const done = item.logs.filter((log) => log.progressStatus === "done").length;
-  const missed = item.logs.length - done;
-  const total = weekly ? item.qty : period ? daysBetweenInclusive(period.startDate, period.endDate) : item.qty;
-  let unloggedSoFar = 0;
-  if (weekly) {
-    const started = slots.filter((slot) => slot.startDate <= today);
-    const logged = new Set(item.logs.map((log) => log.logDate));
-    unloggedSoFar = started.filter((slot) => !logged.has(slot.startDate)).length;
-  } else if (period) {
-    const lastLoggable = lastLoggableDate(period.startDate, period.endDate, today);
-    unloggedSoFar = lastLoggable
-      ? daysBetweenInclusive(period.startDate, lastLoggable) - item.logs.filter((log) => log.logDate <= lastLoggable).length
-      : 0;
-  }
+  const { period, slots, done, missed, total, unloggedSoFar } = progressSummary(item, today);
   const ticketOpen = item.discordTicketId !== null && item.ticketClosedAt === null && isDiscordConfigured();
 
   const blockedReason =
@@ -126,7 +100,7 @@ export default async function ProgressDetailPage({ params }: { params: Promise<{
             <CardTitle>Ringkasan</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 text-sm">
-            <ProgressBar done={done} missed={missed} total={total} />
+            <ProgressBar done={done} missed={missed} total={total} unit={unit} />
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
               <dt className="text-muted-foreground">Periode</dt>
               <dd>

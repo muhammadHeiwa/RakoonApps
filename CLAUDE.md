@@ -13,8 +13,8 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 
 ## Pengguna
 - **Owner**: semua akses admin + dashboard grafik penjualan/transaksi.
-- **Admin**: master data, input order, pembayaran, log progres. Hanya 1 pengerja, tidak ada fitur assign worker.
-- **Publik** (tanpa login): pricelist aktif, simulasi harga, cek pesanan.
+- **Admin**: master data, input order, konfirmasi pembayaran, log progres. Hanya 1 pengerja, tidak ada fitur assign worker.
+- **Publik** (tanpa login): pricelist aktif, simulasi harga, self order + bayar QR, cek pesanan.
 
 ## Aturan bisnis
 
@@ -35,15 +35,17 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 - Belum ada diskon/promo.
 
 ### Order
-- **Hanya admin yang input order.**
+- Order dibuat **admin** (Input order) atau **pelanggan sendiri** (self order). `tb_order.admin_id` NULL = self order.
+- **Self order** (tombol "Pesan sekarang" di simulasi): 1 akun game, isi UID game, nama, username Discord (wajib), Discord User ID dan server (opsional). Harga dihitung ulang di server dan ditolak bila berbeda dengan yang dilihat pelanggan. Produk harga manual tidak bisa self order (diarahkan ke Discord). Data pelanggan lama tidak pernah diubah dari self order. Maks. 3 self order belum dibayar per UID + rate limit per IP. Tanggal mulai item dan estimasi diisi admin.
+- Self order yang belum dibayar **24 jam** dibatalkan cron (`scripts/cancel-unpaid-orders.ts`), kecuali ada bukti yang menunggu atau baru diperiksa < 24 jam lalu. Order input admin tidak tersentuh.
 - Satu order bisa untuk beberapa akun game pelanggan yang sama (`tb_order_account`). Setiap baris detail menunjuk ke satu akun.
 - Nama dan harga produk **disalin** ke `tb_order_detail` saat order dibuat.
 - Paket **dipecah**: 1 baris paket (berisi harga) + baris anak per isi paket (`parent_detail_id`, `unit_price` = 0).
 - `total_price` dihitung ulang dari jumlah `subtotal` setiap kali detail berubah.
 - `estimated_completion` diisi manual oleh admin.
-- **Username TikTok** (opsional) disimpan di `tb_customer.tiktok_username` tanpa spasi dan awalan `@`, huruf kecil (`src/lib/tiktok.ts`), index biasa (bukan UNIQUE). Di Input order terisi otomatis dari pelanggan lama; nilai baru memperbarui `tb_customer`, field kosong tidak menghapus nilai lama. Tampil di kartu Ringkasan detail order dan di Master data > Pelanggan (hanya tampil & cari).
-- **Kontak pelanggan** = identitas pelanggan: **nomor** (WhatsApp atau nomor unik lain) **atau** email di `tb_customer.contact_value` (UNIQUE), `contact_type` (`number` / `email`, label UI "Nomor" / "Email") ditentukan otomatis. Normalisasi satu tempat di `src/lib/contact.ts`, dipakai input order dan cek pesanan: berisi `@` → email valid, huruf kecil; selain itu nomor → spasi, `-`, `+`, titik, dan kurung dibuang, sisanya harus angka 5–20 digit, **awalan tidak diubah** (`62…` dan `08…` dianggap nomor berbeda).
-- **Akun Discord per order**: identitas pelanggan tetap kontaknya (nomor/email); Discord hanya jalur komunikasi yang bisa berganti.
+- **Username TikTok** (opsional) disimpan di `tb_customer.tiktok_username` tanpa spasi dan awalan `@`, huruf kecil (`src/lib/tiktok.ts`), index biasa (bukan UNIQUE). Di Input order terisi otomatis dari pelanggan lama; nilai baru memperbarui `tb_customer`, field kosong tidak menghapus nilai lama. Tampil di kartu Ringkasan detail order dan di Master data > Pelanggan (tampil & cari).
+- **UID game utama** = identitas pelanggan: `tb_customer.game_uid` (UNIQUE), angka saja 5–20 digit; spasi, `-`, dan titik dibuang. Normalisasi satu tempat di `src/lib/game-uid.ts`, dipakai input order dan cek pesanan. Di Input order, UID utama otomatis mengisi UID akun pertama (bisa diganti); UID akun lain (`tb_order_account.game_uid`) opsional dan tidak bisa dipakai untuk cek pesanan. Pelanggan lama tanpa UID (NULL, sisa migrasi 010) dilengkapi di Master data > Pelanggan, dan belum bisa cek pesanan sampai UID-nya diisi. Nomor/email tidak lagi disimpan.
+- **Akun Discord per order**: identitas pelanggan tetap UID game utamanya; Discord hanya jalur komunikasi yang bisa berganti.
   - Akun Discord disimpan di `tb_order` (`discord_user_id`, `discord_username`). `tb_customer.discord_id` hanya nilai default (akun yang terakhir dipakai), tidak UNIQUE.
   - Satu order memakai satu akun Discord untuk semua tiket akun game-nya. Tiket dibuat untuk `tb_order.discord_user_id`.
   - Input order: Discord terisi otomatis dari default pelanggan dan bisa diganti. Checkbox "Jadikan akun Discord utama pelanggan" (default aktif) memperbarui `tb_customer` dalam transaksi yang sama. Pelanggan baru langsung memakai akun order sebagai default; Discord yang dikosongkan tidak menghapus default.
@@ -52,21 +54,32 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 
 ### Status
 - Order: `pending_payment` → `paid` → `in_progress` → `completed`, atau `cancelled`.
-- Upload bukti pembayaran otomatis menjadikan order `paid` lewat trigger DB `trg_payment_after_insert`. **Jangan duplikasi logika ini di aplikasi.**
+- Baris baru di `tb_payment` (upload bukti oleh admin, atau bukti pelanggan yang dikonfirmasi admin) otomatis menjadikan order `paid` lewat trigger DB `trg_payment_after_insert`. **Jangan duplikasi logika ini di aplikasi.**
 - Perubahan status lain dilakukan manual oleh admin.
 - Item: `queued`, `in_progress`, `completed`, `cancelled`.
 
 ### Pembayaran
 - Bayar penuh, tanpa DP, 1 pembayaran per order. Metode `qris` / `bank_transfer`.
-- Pembayaran gagal → order dibatalkan.
+- **Bukti dari pelanggan**: bayar ke QR statis DANA Merchant (`public/payment/dana-qris.png`), ketik nominal sendiri, lalu kirim nominal + bukti (setelah self order atau di Cek pesanan, untuk semua order yang menunggu bayar). Masuk ke `tb_payment_submission` berstatus `pending`; order tetap `pending_payment`. Admin mencocokkan dengan DANA Merchant lalu:
+  - **Konfirmasi** → `tb_payment` dibuat (metode `qris`, nominal = total order, tanggal bayar = waktu bukti dikirim) → order `paid`.
+  - **Tolak** + alasan → alasan tampil di Cek pesanan, pelanggan bisa mengirim ulang. Order tidak otomatis batal; admin tetap bisa membatalkan manual.
+  - Paling banyak satu bukti `pending` per order; selama itu admin tidak bisa mencatat pembayaran manual.
 - Bukti: gambar maks **10 MB**, dikonversi ke WebP dengan `sharp`, disimpan di folder privat di luar `public/`, hanya bisa dibuka lewat route yang mengecek session admin.
-- File bukti dihapus cron setelah **40 hari** (`proof_path` = NULL, `proof_deleted_at` diisi). Record pembayaran tetap disimpan.
+- File bukti dihapus cron setelah **40 hari** (`proof_path` = NULL, `proof_deleted_at` diisi), termasuk bukti pelanggan yang ditolak. Record pembayaran tetap disimpan.
 
 ### Log progres
 - Item dengan `progress_tracking` `daily` atau `weekly` (termasuk isi paket) wajib punya tanggal mulai.
 - **Harian**: satu baris `tb_progress_log` per item per tanggal, status `done` / `missed`, plus catatan. Item otomatis Selesai bila semua hari di periode tercatat (`done` + `missed`).
 - **Mingguan**: slot = qty, minggu ke-n mulai `start_date + 7 × (n − 1)` (= `log_date`), `end_date = start_date + 7 × qty − 1`. Slot bisa dicatat setelah minggunya dimulai. Item otomatis Selesai bila slot `done` = qty; ada slot tercatat tapi belum lengkap → Dikerjakan. Minggu terlewat tidak menyelesaikan item.
 - Setiap log menyimpan admin pencatat (`confirmed_by`) dan waktunya (`confirmed_at`). Admin tetap bisa mengubah status item manual.
+
+- **Cek pesanan** menampilkan progres harian (kalender) dan mingguan (daftar minggu) seperti di panel admin, **hanya tampil**, dengan progress bar per item dan total per jenis. Tampil setelah order lunas. Catatan log dan nama admin tidak dikirim ke publik.
+
+### Testimoni
+- Diminta lewat modal di Cek pesanan: stage `paid` (order `paid` / `in_progress`, menilai pelayanan) dan `completed` (order `completed`, menilai hasil joki). Order belum dibayar atau batal tidak diminta. Eligibility ditentukan server (`src/lib/testimonial.ts`).
+- Satu testimoni per stage per order, rating 1–5 wajib, komentar dan nama opsional. "Nanti saja" menunda 24 jam (localStorage).
+- Kirim lewat `POST /api/testimonials`; kode order dan UID game utama harus cocok. Isi testimoni tidak di-log.
+- Admin/owner memoderasi di `/admin/testimoni`. Hanya yang ditampilkan admin muncul di "Kata mereka" (pricelist, maks. 6 terbaru). Dashboard owner: rata-rata rating dan jumlah per stage bulan ini.
 
 ### Kredensial akun game
 - **Tidak pernah disimpan di database atau log.** Diberikan pelanggan di tiket Discord. Yang boleh disimpan: label akun, UID, server, `discord_ticket_id`.
@@ -94,10 +107,10 @@ database/db_toko_joki.sql
 ## Fitur dan urutan pengerjaan
 Prioritas pertama:
 1. Admin – Master data: game & patch, kategori (pohon), produk, isi paket, rolling patch.
-2. Admin – Input order & pembayaran: pelanggan (cari via nomor / email), banyak akun per order, item (harga manual, qty hari, paket dipecah), total, estimasi, upload bukti.
+2. Admin – Input order & pembayaran: pelanggan (cari via UID game utama), banyak akun per order, item (harga manual, qty hari, paket dipecah), total, estimasi, upload bukti.
 3. Admin – Log progres: kalender per item harian, daftar slot per item mingguan.
 4. Publik – Pricelist dari `view_active_pricelist` + kalkulator simulasi harga (hanya di browser).
-5. Publik – Cek pesanan dengan kode order + nomor / email (keduanya harus cocok), dengan rate limit.
+5. Publik – Cek pesanan dengan kode order + UID game utama (keduanya harus cocok), dengan rate limit.
 
 Menyusul: dashboard owner (grafik harian/bulanan, pesanan terbaru, produk terlaris), tiket Discord, cron retensi bukti, laporan tugas kuliah.
 

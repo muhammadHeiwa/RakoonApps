@@ -256,7 +256,7 @@ export const GACHA_POOL: readonly GachaPrize[] = [
   },
   {
     name: "AKHHHH JIMIHHHH!",
-    imageUrl: "https://drive.google.com/file/d/1vVXV_7HBdNEowmPphOf1ZjSo0B7TwMQB/view?usp=drive_link",
+    imageUrl: "https://drive.google.com/uc?export=view&id=1vVXV_7HBdNEowmPphOf1ZjSo0B7TwMQB",
     rarity: "rare",
     description: "Penampakan aseli musuh abadi Adudu",
     chance: 1.14,
@@ -269,7 +269,7 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     chance: 3.14,
   },
   {
-    name: "MANUSIA YANG SUDAH TIDAK LUCU LAGO!",
+    name: "MANUSIA YANG SUDAH TIDAK LUCU LAGI!",
     imageUrl: "https://drive.google.com/uc?export=view&id=1XGHHRqFhBNm1qrLUW6omQQczav_GT2XU",
     rarity: "rare",
     description: "Wujud lama pria dengan volume suara 10 oktaf itu!",
@@ -307,7 +307,7 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     name: "BUKTI HIDUP DI TEMPAT SULIT",
     imageUrl: "https://drive.google.com/uc?export=view&id=12ye-UP6XHIty_MP9lGP1r6O00uiAbMVr",
     rarity: "uncommon",
-    description: "Bro lebih memilih lahir di Indo..",
+    description: "Ada 195 negara dan bro lebih memilih lahir di Indo..",
     chance: 9.88,
   },
   {
@@ -388,10 +388,10 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     chance: 4.918,
   },
   {
-    name: "KEMBARAN CINDERELLA!",
+    name: "KEMBARAN MOANA!",
     imageUrl: "https://drive.google.com/uc?export=view&id=1NGmslU5jn3c9FJ-qdHRjuR_F8whefTcq",
     rarity: "rare",
-    description: "i love Edinburgh",
+    description: "Pencetus soundboard 'xixixixi'",
     chance: 8.918,
   },
   {

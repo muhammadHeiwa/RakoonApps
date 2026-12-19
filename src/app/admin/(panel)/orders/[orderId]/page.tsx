@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { needsStartDate } from "@/lib/catalog";
-import { CONTACT_TYPE_LABEL } from "@/lib/contact";
 import { formatDateLabel, formatDateTimeLabel, formatRupiah } from "@/lib/format";
 import { isFinalStatus, PAYMENT_METHOD_LABELS } from "@/lib/status";
 import { requireAdmin } from "@/server/auth/session";
@@ -22,6 +21,7 @@ import { AddItemDialog } from "./add-item-dialog";
 import { InfoDialog } from "./info-dialog";
 import { ItemEditDialog } from "./item-edit-dialog";
 import { PaymentForm } from "./payment-form";
+import { PaymentReview } from "./payment-review";
 import { StatusActions } from "./status-actions";
 import { TicketCard } from "./ticket-card";
 
@@ -39,6 +39,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
   const pending = order.orderStatus === "pending_payment";
   const final = isFinalStatus(order.orderStatus);
   const products = pending ? await getCatalog(order.gameId) : [];
+  const pendingProof = pending ? order.submissions.find((s) => s.status === "pending") : undefined;
+  const rejectedProofs = order.submissions.filter((s) => s.status === "rejected");
   const childrenOf = (detailId: number) => order.details.filter((d) => d.parentDetailId === detailId);
 
   return (
@@ -51,7 +53,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
             <OrderStatusBadge status={order.orderStatus} />
-            {order.gameName} · dibuat {formatDateTimeLabel(order.orderDate)} oleh {order.adminName}
+            {order.gameName} · dibuat {formatDateTimeLabel(order.orderDate)} {order.adminName ? `oleh ${order.adminName}` : "oleh pelanggan (self order)"}
           </span>
         }
         actions={<StatusActions orderId={order.orderId} status={order.orderStatus} />}
@@ -168,18 +170,18 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
                 <dt className="text-muted-foreground">Pelanggan</dt>
                 <dd>{order.customerName}</dd>
-                <dt className="text-muted-foreground">{CONTACT_TYPE_LABEL[order.contactType]}</dt>
-                <dd className="min-w-0 break-all">{order.contactValue}</dd>
+                <dt className="text-muted-foreground">UID game</dt>
+                <dd className="min-w-0 break-all">{order.customerUid ?? <span className="text-muted-foreground">Belum diisi</span>}</dd>
                 <dt className="text-muted-foreground">TikTok</dt>
                 <dd className="min-w-0 break-all">
                   {order.tiktokUsername ? `@${order.tiktokUsername}` : <span className="text-muted-foreground">Belum diisi</span>}
                 </dd>
                 <dt className="text-muted-foreground">Discord</dt>
                 <dd className="min-w-0">
-                  {order.discordUserId ? (
+                  {order.discordUserId || order.discordUsername ? (
                     <>
                       {order.discordUsername ?? "(tanpa username)"}
-                      <span className="block font-mono text-xs text-muted-foreground">{order.discordUserId}</span>
+                      <span className="block font-mono text-xs text-muted-foreground">{order.discordUserId ?? "User ID belum diisi"}</span>
                     </>
                   ) : (
                     <span className="text-muted-foreground">Belum diisi</span>
@@ -253,11 +255,42 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
                     )}
                   </dd>
                 </dl>
+              ) : pendingProof ? (
+                <PaymentReview submission={pendingProof} totalPrice={order.totalPrice} />
               ) : pending ? (
                 <PaymentForm orderId={order.orderId} totalPrice={order.totalPrice} />
               ) : (
                 <p className="text-muted-foreground">Tidak ada pembayaran.</p>
               )}
+              {rejectedProofs.length > 0 ? (
+                <div className="mt-4 border-t border-border pt-3">
+                  <p className="mb-1 font-medium">Bukti yang ditolak</p>
+                  <ul className="flex flex-col gap-2">
+                    {rejectedProofs.map((proof) => (
+                      <li key={proof.submissionId} className="text-muted-foreground">
+                        {formatDateTimeLabel(proof.submittedAt)} · {formatRupiah(proof.amount)}
+                        {proof.hasProof ? (
+                          <>
+                            {" · "}
+                            <a
+                              href={`/api/proofs/submissions/${proof.submissionId}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline"
+                            >
+                              Lihat bukti
+                            </a>
+                          </>
+                        ) : null}
+                        <span className="block break-words">
+                          {proof.rejectReason}
+                          {proof.reviewedByName ? ` (${proof.reviewedByName})` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         </div>
