@@ -2,8 +2,9 @@ import { ExternalLinkIcon, HeadsetIcon, MonitorPlayIcon, Music2Icon, UsersRoundI
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { ADMIN_CONTACT, COMMUNITY_LINKS, type SiteLink } from "@/lib/site-links";
+import packageJson from "../../package.json";
 
-/** Footer halaman publik: info toko, contact person admin, dan link komunitas (sumber: lib/site-links.ts). */
+/** Footer halaman publik: info toko, contact person admin, dan link komunitas (sumber: lib/site-links.ts), versi aplikasi (package.json). */
 export function PublicFooter() {
   return (
     <footer className="border-t border-glass-border bg-glass-strong backdrop-blur-xl backdrop-saturate-150">
@@ -50,7 +51,7 @@ export function PublicFooter() {
       </div>
 
       <p className="border-t border-glass-border py-4 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} RakoonApps · Jasa joki game
+        © {new Date().getFullYear()} RakoonApps · Jasa joki game · v{packageJson.version}
       </p>
     </footer>
   );
