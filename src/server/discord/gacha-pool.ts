@@ -403,7 +403,7 @@ export const GACHA_POOL: readonly GachaPrize[] = [
   },
   {
     name: "SENYUMKU MENJADI PULSA!",
-    imageUrl: "https://drive.google.com/uc?export=view&id=1CTncf_6gWTLjjSfDI_HHMOQyxGTQHWdo",
+    imageUrl: "https://drive.google.com/uc?export=view&id=1AY0kvv6mip0IMcd-ewWWBjeu4neBy2na",
     rarity: "rare",
     description: "Musuhnya boboboy cabang jawa",
     chance: 4.018,
