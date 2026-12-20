@@ -128,7 +128,7 @@ describe("bukti pembayaran pelanggan", () => {
 
   it("ditolak: alasan wajib dan tampil ke pelanggan, lalu bisa kirim ulang", async () => {
     const order = await newOrder();
-    await submitPaymentProof({ ...order, amount: "36000" }, proof());
+    await submitPaymentProof({ ...order, amount: "41000" }, proof());
     const id = await pendingId(order.orderId);
     await expect(rejectSubmission(id, 2, "  ")).rejects.toThrow("Alasan wajib");
     await rejectSubmission(id, 2, "Nominal kurang Rp5.000");
@@ -157,6 +157,74 @@ describe("bukti pembayaran pelanggan", () => {
     expect((await getOrderDetail(order.orderId))!.submissions[0]!.status).toBe("rejected");
     await expect(approveSubmission(id, 2)).rejects.toThrow("sudah diperiksa");
     await expect(submitPaymentProof({ ...order, amount: "41000" }, proof())).rejects.toThrow("tidak sedang menunggu");
+  });
+});
+
+describe("tip", () => {
+  const submissionOf = async (orderId: number) => (await getOrderDetail(orderId))!.submissions[0]!;
+
+  it("nominal harus = total + tip, tip tidak valid ditolak, tanpa menyimpan apa pun", async () => {
+    const order = await newOrder(); // 41.000
+    for (const [amount, tip] of [["41000", "5000"], ["46000", "0"], ["40000", "0"], ["47000", "5000"]] as const) {
+      await expect(submitPaymentProof({ ...order, amount, tip }, proof())).rejects.toThrow("Nominal harus Rp");
+    }
+    for (const tip of ["1500", "500", "1001000", ""]) {
+      await expect(submitPaymentProof({ ...order, amount: "42500", tip }, proof())).rejects.toThrow("kelipatan Rp1.000");
+    }
+    expect((await getOrderDetail(order.orderId))!.submissions).toHaveLength(0);
+  });
+
+  it("konfirmasi: amount = total order, tip tersimpan, trigger membuat paid, total order tidak berubah", async () => {
+    const order = await newOrder();
+    await submitPaymentProof({ ...order, amount: "Rp46.000", tip: "5000" }, proof());
+    expect(await submissionOf(order.orderId)).toMatchObject({ amount: "46000.00", tipAmount: "5000.00" });
+    expect((await listOrders({ q: order.orderCode })).rows[0]!.pendingTip).toBe("5000.00");
+    expect((await checkOrder(order))!.paid).toBeNull();
+
+    await approveSubmission(await pendingId(order.orderId), 2);
+    const detail = (await getOrderDetail(order.orderId))!;
+    expect(detail).toMatchObject({ orderStatus: "paid", totalPrice: "41000.00" });
+    expect(detail.payment).toMatchObject({ amount: "41000.00", tipAmount: "5000.00" });
+    expect((await checkOrder(order))!).toMatchObject({ total: "41000.00", paid: { amount: "41000.00", tip: "5000.00" } });
+    expect((await listOrders({ q: order.orderCode })).rows[0]!.pendingTip).toBeNull();
+  });
+
+  it("admin mengoreksi tip saat konfirmasi; pernyataan pelanggan tetap tersimpan", async () => {
+    const order = await newOrder();
+    await submitPaymentProof({ ...order, amount: "51000", tip: "10000" }, proof());
+    const id = await pendingId(order.orderId);
+    await expect(approveSubmission(id, 2, "-5")).rejects.toThrow("Tip berupa angka");
+    await approveSubmission(id, 2, "2500");
+    expect((await getOrderDetail(order.orderId))!.payment).toMatchObject({ amount: "41000.00", tipAmount: "2500.00" });
+    expect(await submissionOf(order.orderId)).toMatchObject({ status: "approved", tipAmount: "10000.00" });
+  });
+
+  it("ditolak lalu kirim ulang dengan tip lain", async () => {
+    const order = await newOrder();
+    await submitPaymentProof({ ...order, amount: "61000", tip: "20000" }, proof());
+    await rejectSubmission(await pendingId(order.orderId), 2, "Buram");
+    await submitPaymentProof({ ...order, amount: "41000", tip: "0" }, proof());
+    await approveSubmission(await pendingId(order.orderId), 2);
+    expect((await getOrderDetail(order.orderId))!.payment).toMatchObject({ tipAmount: "0.00" });
+  });
+
+  it("pembayaran manual admin: tip opsional, bawaan 0", async () => {
+    const [plain, tipped] = [await newOrder(), await newOrder()];
+    await recordPayment(plain.orderId, 2, "qris", proof());
+    await expect(recordPayment(tipped.orderId, 2, "qris", proof(), "abc")).rejects.toThrow("Tip berupa angka");
+    await recordPayment(tipped.orderId, 2, "bank_transfer", proof(), "Rp7.500");
+    expect((await getOrderDetail(plain.orderId))!.payment).toMatchObject({ amount: "41000.00", tipAmount: "0.00" });
+    expect((await getOrderDetail(tipped.orderId))!).toMatchObject({ orderStatus: "paid", payment: { tipAmount: "7500.00" } });
+  });
+
+  it("CHECK database menolak tip negatif", async () => {
+    const order = await newOrder();
+    await expect(
+      conn.query("INSERT INTO tb_payment (order_id, payment_method, amount, tip_amount) VALUES (?, 'qris', 41000, -1)", [order.orderId]),
+    ).rejects.toThrow();
+    await expect(
+      conn.query("INSERT INTO tb_payment_submission (order_id, amount, tip_amount) VALUES (?, 41000, -1)", [order.orderId]),
+    ).rejects.toThrow();
   });
 });
 

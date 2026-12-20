@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, BarStack, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { SeriesPoint } from "@/lib/dashboard";
 import {
   formatAxisDay,
@@ -17,8 +17,8 @@ const axisLabel = (period: Period, key: string) => (period === "day" ? formatAxi
 const fullLabel = (period: Period, key: string) => (period === "day" ? formatDateLabel(key) : formatMonthLabel(key));
 
 /**
- * Grafik batang pendapatan (satu deret, satu sumbu).
- * Warna sesuai design.md: periode berjalan --primary, periode lain --secondary opacity 55%.
+ * Grafik batang bertumpuk: penjualan + tip = total diterima (satu sumbu).
+ * Warna sesuai design.md: periode berjalan --primary, periode lain --secondary opacity 55%, tip --accent-mint.
  * Jumlah pembayaran hanya di tooltip/tabel (bukan sumbu kedua).
  */
 export function RevenueChart({ data, period }: { data: SeriesPoint[]; period: Period }) {
@@ -49,24 +49,30 @@ export function RevenueChart({ data, period }: { data: SeriesPoint[]; period: Pe
               cursor={{ fill: "var(--muted)", opacity: 0.6 }}
               content={({ active, payload }) => <ChartTooltip active={active} payload={payload} period={period} />}
             />
-            <Bar dataKey="revenue" maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-              {data.map((point) => (
-                <Cell
-                  key={point.key}
-                  fill={point.current ? "var(--primary)" : "var(--secondary)"}
-                  fillOpacity={point.current ? 1 : 0.55}
-                />
-              ))}
-            </Bar>
+            <BarStack radius={[4, 4, 0, 0]}>
+              <Bar dataKey="revenue" maxBarSize={24} isAnimationActive={false}>
+                {data.map((point) => (
+                  <Cell
+                    key={point.key}
+                    fill={point.current ? "var(--primary)" : "var(--secondary)"}
+                    fillOpacity={point.current ? 1 : 0.55}
+                  />
+                ))}
+              </Bar>
+              <Bar dataKey="tip" maxBarSize={24} fill="var(--accent-mint)" isAnimationActive={false} />
+            </BarStack>
           </BarChart>
         </ResponsiveContainer>
       </div>
       <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-3 rounded-sm bg-primary" /> {period === "day" ? "Hari ini" : "Bulan ini"}
+          <span className="size-3 rounded-sm bg-primary" /> Penjualan {period === "day" ? "hari ini" : "bulan ini"}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-3 rounded-sm bg-secondary/55" /> {period === "day" ? "Hari sebelumnya" : "Bulan sebelumnya"}
+          <span className="size-3 rounded-sm bg-secondary/55" /> Penjualan {period === "day" ? "hari sebelumnya" : "bulan sebelumnya"}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-3 rounded-sm bg-accent-mint" /> Tip
         </span>
       </div>
       <details className="text-sm">
@@ -77,7 +83,9 @@ export function RevenueChart({ data, period }: { data: SeriesPoint[]; period: Pe
               <tr>
                 <th className="px-3 py-2 font-medium">{period === "day" ? "Tanggal" : "Bulan"}</th>
                 <th className="px-3 py-2 text-right font-medium">Pembayaran</th>
-                <th className="px-3 py-2 text-right font-medium">Pendapatan</th>
+                <th className="px-3 py-2 text-right font-medium">Penjualan</th>
+                <th className="px-3 py-2 text-right font-medium">Tip</th>
+                <th className="px-3 py-2 text-right font-medium">Total diterima</th>
               </tr>
             </thead>
             <tbody>
@@ -86,6 +94,8 @@ export function RevenueChart({ data, period }: { data: SeriesPoint[]; period: Pe
                   <td className="px-3 py-1.5">{fullLabel(period, point.key)}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{point.orders}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{formatRupiah(point.revenue)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{formatRupiah(point.tip)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{formatRupiah(point.revenue + point.tip)}</td>
                 </tr>
               ))}
             </tbody>
@@ -104,7 +114,9 @@ function ChartTooltip({ active, payload, period }: TooltipProps) {
   return (
     <div className="rounded-control border border-border bg-surface px-3 py-2 text-sm shadow-sm">
       <p className="font-medium">{fullLabel(period, point.key)}</p>
-      <p className="tabular-nums">{formatRupiah(point.revenue)}</p>
+      <p className="tabular-nums">Penjualan {formatRupiah(point.revenue)}</p>
+      <p className="tabular-nums">Tip {formatRupiah(point.tip)}</p>
+      <p className="font-medium tabular-nums">Total diterima {formatRupiah(point.revenue + point.tip)}</p>
       <p className="text-xs text-muted-foreground">{point.orders} pembayaran</p>
     </div>
   );

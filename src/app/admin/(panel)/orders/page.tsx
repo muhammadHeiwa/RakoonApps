@@ -2,6 +2,7 @@ import { CalendarDaysIcon, ClockIcon, Gamepad2Icon, PlusIcon, SearchIcon, UserIc
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { PaymentBreakdown } from "@/components/payment-breakdown";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -161,9 +162,15 @@ function OrderCard({ order }: { order: OrderRow }) {
         </p>
       </div>
 
-      <div className="mt-auto flex items-baseline justify-between border-t border-border pt-3">
-        <span className="text-xs text-muted-foreground">Total</span>
-        <span className="font-heading text-lg font-extrabold tabular-nums">{formatRupiah(order.totalPrice)}</span>
+      <div className="mt-auto border-t border-border pt-3">
+        {order.pendingTip !== null ? (
+          <PaymentBreakdown amount={order.totalPrice} tip={order.pendingTip} totalLabel="Total diharapkan" />
+        ) : (
+          <div className="flex items-baseline justify-between">
+            <span className="text-xs text-muted-foreground">Total</span>
+            <span className="font-heading text-lg font-extrabold tabular-nums">{formatRupiah(order.totalPrice)}</span>
+          </div>
+        )}
       </div>
     </Link>
   );

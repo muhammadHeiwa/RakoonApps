@@ -130,9 +130,9 @@ export async function updateItemAction(
 }
 
 // pembayaran ---------------------------------------------------------
-export async function approvePaymentAction(submissionId: number): Promise<ActionResult> {
+export async function approvePaymentAction(submissionId: number, tip: string): Promise<ActionResult> {
   return adminAction(async (admin) => {
-    const orderId = await approveSubmission(idSchema.parse(submissionId), admin.adminId);
+    const orderId = await approveSubmission(idSchema.parse(submissionId), admin.adminId, z.string().max(20).parse(tip));
     revalidateOrder(orderId);
     return { ok: true, message: "Pembayaran dikonfirmasi. Order menjadi Lunas." };
   });
@@ -148,7 +148,13 @@ export async function rejectPaymentAction(submissionId: number, reason: string):
 
 export async function recordPaymentAction(orderId: number, formData: FormData): Promise<ActionResult> {
   return adminAction(async (admin) => {
-    await recordPayment(idSchema.parse(orderId), admin.adminId, formData.get("paymentMethod"), formData.get("proof"));
+    await recordPayment(
+      idSchema.parse(orderId),
+      admin.adminId,
+      formData.get("paymentMethod"),
+      formData.get("proof"),
+      String(formData.get("tip") ?? "").slice(0, 20),
+    );
     revalidateOrder(orderId);
     return { ok: true, message: "Pembayaran dicatat. Order menjadi Lunas." };
   });

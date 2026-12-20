@@ -9,6 +9,7 @@ import { gameUidSchema } from "@/lib/game-uid";
 import { MAX_SIM_QTY } from "@/lib/simulator";
 import { isValidTiktok, normalizeTiktok } from "@/lib/tiktok";
 import { orderCodeSchema } from "@/lib/validation/order-check";
+import { isValidCustomerTip, TIP_RULE } from "@/lib/tip";
 
 const MONEY_RE = /^\d{1,10}(\.\d{1,2})?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -187,14 +188,26 @@ export const detailStatusSchema = z.enum(DETAIL_STATUSES);
 export const MAX_PROOF_BYTES = 10 * 1024 * 1024;
 export const ACCEPTED_PROOF_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
-/** Bukti dari pelanggan. Nominal boleh diketik "Rp45.000" / "45000" (rupiah bulat). */
+/** Teks rupiah bulat ("Rp45.000" / "45000") menjadi deretan angka. */
+const rupiahDigits = z.string().transform((v) => v.replace(/^\s*rp/i, "").replace(/[\s.]/g, ""));
+
+/** Tip dari pelanggan: 0 atau kelipatan Rp1.000 sampai Rp1.000.000. */
+export const customerTipSchema = rupiahDigits
+  .pipe(z.string().regex(/^\d{1,9}$/, TIP_RULE))
+  .transform(Number)
+  .refine(isValidCustomerTip, TIP_RULE);
+
+/** Tip dari admin (konfirmasi / catat manual): nominal yang benar-benar masuk, kosong = 0. */
+export const adminTipSchema = rupiahDigits
+  .pipe(z.string().regex(/^\d{0,9}$/, "Tip berupa angka rupiah bulat, 0 atau lebih."))
+  .transform(Number);
+
+/** Bukti dari pelanggan. Nominal harus = total order + tip (dicek di service). Nominal boleh diketik "Rp45.000" / "45000" (rupiah bulat). */
 export const paymentProofSchema = z.object({
   orderCode: orderCodeSchema,
   gameUid: gameUidSchema,
-  amount: z
-    .string()
-    .transform((v) => v.replace(/^\s*rp/i, "").replace(/[\s.]/g, ""))
-    .pipe(z.string().regex(/^[1-9]\d{0,9}$/, "Isi nominal yang dibayar, mis. 45000.")),
+  amount: rupiahDigits.pipe(z.string().regex(/^[1-9]\d{0,9}$/, "Isi nominal yang dibayar, mis. 45000.")),
+  tip: customerTipSchema.default(0),
 });
 export type PaymentProofInput = z.input<typeof paymentProofSchema>;
 

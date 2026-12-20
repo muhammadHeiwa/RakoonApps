@@ -4,6 +4,7 @@ import { UploadIcon } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { FormField } from "@/components/form-field";
+import { RupiahInput } from "@/components/rupiah-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -42,7 +43,7 @@ export function PaymentForm({ orderId, totalPrice }: { orderId: number; totalPri
   return (
     <form ref={formRef} action={submit} className="flex flex-col gap-4">
       <div className="flex items-baseline justify-between rounded-control bg-muted px-3 py-2">
-        <span className="text-sm text-muted-foreground">Nominal (bayar penuh)</span>
+        <span className="text-sm text-muted-foreground">Total pesanan (bayar penuh)</span>
         <span className="font-heading text-lg font-extrabold tabular-nums">{formatRupiah(totalPrice)}</span>
       </div>
       <FormField label="Metode" htmlFor="paymentMethod">
@@ -53,6 +54,9 @@ export function PaymentForm({ orderId, totalPrice }: { orderId: number; totalPri
             </option>
           ))}
         </NativeSelect>
+      </FormField>
+      <FormField label="Tip (opsional)" htmlFor="tip" hint="Di luar total pesanan. Tidak bisa diubah setelah dicatat.">
+        <RupiahInput id="tip" name="tip" className="tabular-nums" />
       </FormField>
       <FormField label="Bukti pembayaran" htmlFor="proof" hint="JPG, PNG, atau WebP, maks. 10 MB. Disimpan privat sebagai WebP." error={error ?? undefined}>
         <Input id="proof" name="proof" type="file" accept={ACCEPTED_PROOF_TYPES.join(",")} className="py-1.5" required />

@@ -3,8 +3,9 @@
 import { CheckIcon, XIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FormField } from "@/components/form-field";
+import { PaymentBreakdown } from "@/components/payment-breakdown";
+import { RupiahInput } from "@/components/rupiah-input";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTimeLabel, formatRupiah } from "@/lib/format";
+import { transferTotal } from "@/lib/tip";
 import { approvePaymentAction, rejectPaymentAction } from "../actions";
 
 /** Bukti dari pelanggan yang menunggu keputusan admin. */
@@ -24,26 +26,21 @@ export function PaymentReview({
   submission,
   totalPrice,
 }: {
-  submission: { submissionId: number; amount: string; submittedAt: string };
+  submission: { submissionId: number; amount: string; tipAmount: string; submittedAt: string };
   totalPrice: string;
 }) {
   const proofUrl = `/api/proofs/submissions/${submission.submissionId}`;
-  const mismatch = Number(submission.amount) !== Number(totalPrice);
+  const mismatch = Number(submission.amount) !== transferTotal(totalPrice, submission.tipAmount);
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-muted-foreground">
         Pelanggan mengirim bukti {formatDateTimeLabel(submission.submittedAt)}. Cek uang masuk di DANA Merchant sebelum mengonfirmasi.
       </p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
-        <dt className="text-muted-foreground">Total order</dt>
-        <dd className="font-semibold tabular-nums">{formatRupiah(totalPrice)}</dd>
-        <dt className="text-muted-foreground">Diisi pelanggan</dt>
-        <dd className="font-semibold tabular-nums">{formatRupiah(submission.amount)}</dd>
-      </dl>
+      <PaymentBreakdown amount={totalPrice} tip={submission.tipAmount} totalLabel="Total diharapkan" />
       {mismatch ? (
         <p className="rounded-control bg-status-warning-bg px-3 py-2 text-status-warning-fg">
-          Nominal dari pelanggan berbeda dengan total order.
+          Pelanggan mengisi nominal {formatRupiah(submission.amount)}, berbeda dengan total diharapkan.
         </p>
       ) : null}
       <a href={proofUrl} target="_blank" rel="noopener noreferrer" aria-label="Buka bukti pembayaran ukuran penuh">
@@ -51,20 +48,86 @@ export function PaymentReview({
         <img src={proofUrl} alt="Bukti pembayaran pelanggan" className="max-h-96 w-full rounded-control border border-border object-contain" />
       </a>
       <div className="flex flex-wrap gap-2">
-        <ConfirmDialog
-          title="Konfirmasi pembayaran?"
-          description={`Order menjadi Lunas dengan nominal ${formatRupiah(totalPrice)} dan tidak bisa dikembalikan ke Menunggu bayar.`}
-          confirmLabel="Konfirmasi lunas"
-          onConfirm={approvePaymentAction.bind(null, submission.submissionId)}
-          trigger={
-            <Button>
-              <CheckIcon /> Konfirmasi
-            </Button>
-          }
-        />
+        <ApproveDialog submission={submission} totalPrice={totalPrice} />
         <RejectDialog submissionId={submission.submissionId} />
       </div>
     </div>
+  );
+}
+
+/** Konfirmasi lunas; tip bisa dikoreksi sesuai uang yang benar-benar masuk. */
+function ApproveDialog({
+  submission,
+  totalPrice,
+}: {
+  submission: { submissionId: number; tipAmount: string };
+  totalPrice: string;
+}) {
+  const statedTip = Number(submission.tipAmount);
+  const [open, setOpen] = useState(false);
+  const [tip, setTip] = useState(statedTip);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    startTransition(async () => {
+      const result = await approvePaymentAction(submission.submissionId, String(tip));
+      if (result.ok) {
+        toast.success(result.message ?? "Pembayaran dikonfirmasi.");
+        setOpen(false);
+      } else {
+        setError(result.error);
+      }
+    });
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setTip(statedTip);
+        setError(null);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button>
+          <CheckIcon /> Konfirmasi
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Konfirmasi pembayaran?</DialogTitle>
+          <DialogDescription>
+            Order menjadi Lunas dan tidak bisa dikembalikan ke Menunggu bayar. Samakan total di bawah dengan uang yang masuk di DANA
+            Merchant.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <FormField
+            label="Tip"
+            htmlFor="approve-tip"
+            hint={`Dari pelanggan: ${formatRupiah(statedTip)}. Ubah bila uang yang masuk berbeda.`}
+            error={error ?? undefined}
+          >
+            <RupiahInput id="approve-tip" defaultAmount={statedTip} onAmountChange={setTip} className="tabular-nums" />
+          </FormField>
+          <PaymentBreakdown amount={totalPrice} tip={tip} totalLabel="Total diterima" />
+          <p className="rounded-control bg-status-warning-bg px-3 py-2 text-sm text-status-warning-fg">
+            Bila uang yang masuk kurang dari {formatRupiah(totalPrice)}, jangan konfirmasi. Tolak buktinya.
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={pending}>
+              Batal
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Memproses..." : "Konfirmasi lunas"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

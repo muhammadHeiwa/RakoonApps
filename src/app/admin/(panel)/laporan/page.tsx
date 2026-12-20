@@ -15,10 +15,11 @@ import { requireOwner } from "@/server/auth/session";
 export const metadata: Metadata = { title: "Laporan" };
 
 const SHEETS = [
-  "Ringkasan: total pesanan, pesanan lunas, pendapatan, rata-rata transaksi, pelanggan aktif",
+  "Ringkasan: total pesanan, pesanan lunas, penjualan, tip, total diterima, rata-rata transaksi, pelanggan aktif",
   "Transaksi: satu baris per pesanan",
   "Detail penjualan: satu baris per item berbayar (isi paket tidak ikut)",
-  "Pendapatan harian & bulanan: berdasarkan tanggal bayar",
+  "Pendapatan harian & bulanan: penjualan, tip, dan total diterima per tanggal bayar",
+  "Tip: satu baris per pembayaran yang punya tip",
   "Produk terlaris dan Pelanggan",
   "Progres: item harian & mingguan (target, selesai, terlewat, belum dicatat)",
 ];

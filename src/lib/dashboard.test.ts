@@ -18,11 +18,11 @@ describe("periode", () => {
 
 describe("fillSeries", () => {
   it("mengisi kekosongan dengan 0 dan menandai periode berjalan", () => {
-    const series = fillSeries(["2026-10", "2026-11", "2026-12"], [{ key: "2026-12", revenue: "510000.00", orders: 2 }]);
+    const series = fillSeries(["2026-10", "2026-11", "2026-12"], [{ key: "2026-12", revenue: "510000.00", tip: "15000.00", orders: 2 }]);
     expect(series).toEqual([
-      { key: "2026-10", revenue: 0, orders: 0, current: false },
-      { key: "2026-11", revenue: 0, orders: 0, current: false },
-      { key: "2026-12", revenue: 510000, orders: 2, current: true },
+      { key: "2026-10", revenue: 0, tip: 0, orders: 0, current: false },
+      { key: "2026-11", revenue: 0, tip: 0, orders: 0, current: false },
+      { key: "2026-12", revenue: 510000, tip: 15000, orders: 2, current: true },
     ]);
   });
 });

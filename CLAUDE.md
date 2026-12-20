@@ -60,12 +60,19 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 
 ### Pembayaran
 - Bayar penuh, tanpa DP, 1 pembayaran per order. Metode `qris` / `bank_transfer`.
-- **Bukti dari pelanggan**: bayar ke QR statis DANA Merchant (`public/payment/dana-qris.png`), ketik nominal sendiri, lalu kirim nominal + bukti (setelah self order atau di Cek pesanan, untuk semua order yang menunggu bayar). Masuk ke `tb_payment_submission` berstatus `pending`; order tetap `pending_payment`. Admin mencocokkan dengan DANA Merchant lalu:
-  - **Konfirmasi** → `tb_payment` dibuat (metode `qris`, nominal = total order, tanggal bayar = waktu bukti dikirim) → order `paid`.
-  - **Tolak** + alasan → alasan tampil di Cek pesanan, pelanggan bisa mengirim ulang. Order tidak otomatis batal; admin tetap bisa membatalkan manual.
+- **Bukti dari pelanggan**: bayar ke QR statis DANA Merchant (`public/payment/dana-qris.png`), pilih tip (opsional), ketik nominal sendiri, lalu kirim nominal + bukti (setelah self order atau di Cek pesanan, untuk semua order yang menunggu bayar). Masuk ke `tb_payment_submission` berstatus `pending`; order tetap `pending_payment`. Nominal harus = `total_price` + tip, kalau beda ditolak server. Admin mencocokkan dengan DANA Merchant lalu:
+  - **Konfirmasi** → `tb_payment` dibuat (metode `qris`, `amount` = total order, `tip_amount` = tip yang dikonfirmasi, tanggal bayar = waktu bukti dikirim) → order `paid`.
+  - **Tolak** + alasan → alasan tampil di Cek pesanan, pelanggan bisa mengirim ulang (memilih tip lagi). Uang masuk kurang dari total order harus ditolak. Order tidak otomatis batal; admin tetap bisa membatalkan manual.
   - Paling banyak satu bukti `pending` per order; selama itu admin tidak bisa mencatat pembayaran manual.
 - Bukti: gambar maks **10 MB**, dikonversi ke WebP dengan `sharp`, disimpan di folder privat di luar `public/`, hanya bisa dibuka lewat route yang mengecek session admin.
 - File bukti dihapus cron setelah **40 hari** (`proof_path` = NULL, `proof_deleted_at` diisi), termasuk bukti pelanggan yang ditolak. Record pembayaran tetap disimpan.
+
+### Tip
+- Opsional, dipilih pelanggan **sebelum** membayar, di semua tempat instruksi bayar QR muncul (setelah self order dan Cek pesanan). Pilihan: Tanpa tip (bawaan), Rp5.000, Rp10.000, Rp20.000, Nominal lain (kelipatan Rp1.000, Rp1.000–Rp1.000.000). Aturan di `src/lib/tip.ts`.
+- Tip **tidak** masuk `tb_order_detail` dan tidak mengubah `total_price`. `tb_payment_submission.tip_amount` = tip yang dinyatakan pelanggan; `tb_payment.tip_amount` = tip yang dikonfirmasi admin. `tb_payment.amount` selalu total order.
+- Saat konfirmasi admin boleh mengoreksi tip sesuai uang yang masuk (≥ 0, rupiah bulat). Catat pembayaran manual punya field Tip opsional. Setelah tercatat, tip tidak bisa diubah.
+- **Definisi, dipakai konsisten di dashboard dan laporan**: Penjualan = jumlah `tb_payment.amount` (tanpa tip); Tip = jumlah `tb_payment.tip_amount`; Total diterima = Penjualan + Tip. Order batal tidak dihitung, per tanggal bayar. Produk terlaris dan total belanja pelanggan tidak memasukkan tip.
+- Cek pesanan menampilkan Total pesanan, Tip, dan Total dibayar setelah lunas.
 
 ### Log progres
 - Item dengan `progress_tracking` `daily` atau `weekly` (termasuk isi paket) wajib punya tanggal mulai.
@@ -114,7 +121,7 @@ Prioritas pertama:
 
 Menyusul: dashboard owner (grafik harian/bulanan, pesanan terbaru, produk terlaris), tiket Discord, cron retensi bukti, laporan tugas kuliah.
 
-Laporan Excel (owner): `/admin/laporan` → Route Handler `/api/reports/xlsx` (cek session + role owner sendiri, karena `/api` tidak dijaga `proxy.ts`). Filter rentang tanggal pesan (bawaan bulan berjalan, maks. 366 hari) + status (bawaan semua kecuali `cancelled`). Sheet: Ringkasan, Transaksi, Detail penjualan (tanpa baris isi paket), Pendapatan harian, Pendapatan bulanan (keduanya per tanggal bayar, order batal tidak dihitung, filter status tidak berlaku), Produk terlaris, Pelanggan, Progres (item harian/mingguan termasuk isi paket, item batal tidak ikut: target = qty, selesai, terlewat, belum dicatat). Uang berupa angka `"Rp"#,##0`, tanggal berupa tanggal Excel asli (jam dinding Asia/Jakarta). **Jangan masukkan** `notes`, `proof_path`, `discord_ticket_id`, `password_hash`, atau isi pesan Discord.
+Laporan Excel (owner): `/admin/laporan` → Route Handler `/api/reports/xlsx` (cek session + role owner sendiri, karena `/api` tidak dijaga `proxy.ts`). Filter rentang tanggal pesan (bawaan bulan berjalan, maks. 366 hari) + status (bawaan semua kecuali `cancelled`). Sheet: Ringkasan (termasuk Penjualan, Tip, Total diterima, jumlah/rata-rata/persentase order bertip dari pembayaran dalam periode), Transaksi (+ Tip, Total dibayar), Detail penjualan (tanpa baris isi paket), Pendapatan harian, Pendapatan bulanan (kolom Penjualan, Tip, Total diterima), Tip (satu baris per pembayaran bertip); ketiganya per tanggal bayar, order batal tidak dihitung, filter status tidak berlaku. Lalu Produk terlaris, Pelanggan, Progres (item harian/mingguan termasuk isi paket, item batal tidak ikut: target = qty, selesai, terlewat, belum dicatat). Uang berupa angka `"Rp"#,##0`, tanggal berupa tanggal Excel asli (jam dinding Asia/Jakarta). **Jangan masukkan** `notes`, `proof_path`, `discord_ticket_id`, `password_hash`, atau isi pesan Discord.
 
 ## Format
 - Zona waktu **Asia/Jakarta** di semua tempat.

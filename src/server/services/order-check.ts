@@ -4,7 +4,7 @@ import { todayJakarta } from "@/lib/format";
 import { toCents } from "@/lib/simulator";
 import { orderCheckSchema, type OrderCheckInput } from "@/lib/validation/order-check";
 import { db } from "@/server/db";
-import { tbOrder, viewOrderCheck } from "@/server/db/schema";
+import { tbOrder, tbPayment, viewOrderCheck } from "@/server/db/schema";
 import { getPublicPaymentState } from "./payment-submission";
 import { getPublicProgress } from "./progress";
 import { getOpenTestimonialStage } from "./testimonial";
@@ -37,8 +37,9 @@ export async function checkOrder(input: OrderCheckInput) {
 
   // Pembayaran lewat QR hanya ditawarkan selama order menunggu bayar.
   const [order] = await db
-    .select({ orderId: tbOrder.orderId, adminId: tbOrder.adminId })
+    .select({ orderId: tbOrder.orderId, adminId: tbOrder.adminId, paidAmount: tbPayment.amount, paidTip: tbPayment.tipAmount })
     .from(tbOrder)
+    .leftJoin(tbPayment, eq(tbPayment.orderId, tbOrder.orderId))
     .where(eq(tbOrder.orderCode, orderCode))
     .limit(1);
   const payment = order && first.orderStatus === "pending_payment" ? await getPublicPaymentState(order.orderId) : null;
@@ -64,6 +65,8 @@ export async function checkOrder(input: OrderCheckInput) {
     estimatedCompletion: first.estimatedCompletion,
     total: (totalCents / 100).toFixed(2),
     payment,
+    /** Rincian pembayaran setelah lunas; null selama belum dibayar. */
+    paid: order?.paidAmount && order.paidTip ? { amount: order.paidAmount, tip: order.paidTip } : null,
     progress,
     /** Testimoni yang perlu diminta sekarang; null = belum waktunya atau sudah dikirim. */
     testimonialStage,

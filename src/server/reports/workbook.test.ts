@@ -5,7 +5,17 @@ import { buildReportWorkbook, excelDate, REPORT_SHEETS } from "./workbook";
 
 const data: ReportData = {
   filter: { from: "2026-12-01", to: "2026-12-02", statuses: ["paid", "completed"] },
-  summary: { totalOrders: 1, paidOrders: 1, revenueCents: 12100000, paymentCount: 1, averageCents: 12100000, activeCustomers: 1 },
+  summary: {
+    totalOrders: 1,
+    paidOrders: 1,
+    salesCents: 12100000,
+    tipCents: 500000,
+    paymentCount: 2,
+    averageCents: 6050000,
+    tippedCount: 1,
+    averageTipCents: 500000,
+    activeCustomers: 1,
+  },
   transactions: [
     {
       orderId: 1,
@@ -18,6 +28,8 @@ const data: ReportData = {
       adminName: "Admin Utama",
       accountCount: 2,
       totalPrice: "121000.00",
+      paidAmount: "121000.00",
+      tipAmount: "5000.00",
       paymentMethod: "qris",
       paymentDate: "2026-12-02 08:00:00",
       orderStatus: "paid",
@@ -37,10 +49,11 @@ const data: ReportData = {
     },
   ],
   dailyRevenue: [
-    { key: "2026-12-01", payments: 0, revenueCents: 0 },
-    { key: "2026-12-02", payments: 1, revenueCents: 12100000 },
+    { key: "2026-12-01", payments: 0, salesCents: 0, tipCents: 0 },
+    { key: "2026-12-02", payments: 1, salesCents: 12100000, tipCents: 500000 },
   ],
-  monthlyRevenue: [{ key: "2026-12", payments: 1, revenueCents: 12100000 }],
+  monthlyRevenue: [{ key: "2026-12", payments: 1, salesCents: 12100000, tipCents: 500000 }],
+  tips: [{ paymentDate: "2026-12-02 08:00:00", orderCode: "KRD20261201001ABCDE", customerName: "Budi", tipAmount: "5000.00" }],
   bestSellers: [{ productId: 1, productName: "Planet A - Area 1", timesOrdered: 1, totalQty: 2, revenueCents: 2000000 }],
   customers: [
     {
@@ -104,6 +117,29 @@ describe("buildReportWorkbook", () => {
     const daily = workbook.getWorksheet("Pendapatan harian")!;
     expect(daily.getRow(3).getCell(3).value).toBe(121000);
     expect(daily.getRow(2).getCell(3).value).toBe(0);
+  });
+
+  it("tip: kolom, ringkasan, dan sheet Tip", async () => {
+    const { workbook } = await load();
+    const cell = (sheetName: string, row: number, header: string) => {
+      const sheet = workbook.getWorksheet(sheetName)!;
+      return sheet.getRow(row).getCell(columnOf(sheet, header));
+    };
+    expect(cell("Transaksi", 2, "Tip").value).toBe(5000);
+    expect(cell("Transaksi", 2, "Total dibayar").value).toBe(126000);
+    for (const [sheet, row] of [["Pendapatan harian", 3], ["Pendapatan bulanan", 2]] as const) {
+      expect(["Penjualan", "Tip", "Total diterima"].map((header) => cell(sheet, row, header).value)).toEqual([121000, 5000, 126000]);
+    }
+    expect(headersOf(workbook.getWorksheet("Tip")!)).toEqual(["Tanggal bayar", "Kode pesanan", "Pelanggan", "Tip"]);
+    expect(cell("Tip", 2, "Tip").numFmt).toBe('"Rp"#,##0');
+    expect(cell("Tip", 2, "Tanggal bayar").type).toBe(ExcelJS.ValueType.Date);
+
+    const summary = new Map<string, ExcelJS.Cell>();
+    workbook.getWorksheet("Ringkasan")!.eachRow((row) => summary.set(String(row.getCell(1).value), row.getCell(2)));
+    const value = (metric: string) => summary.get(metric)!.value;
+    expect([value("Penjualan"), value("Tip"), value("Total diterima")]).toEqual([121000, 5000, 126000]);
+    expect([value("Order dengan tip"), value("Rata-rata tip"), value("Persentase order bertip")]).toEqual([1, 5000, 0.5]);
+    expect(summary.get("Persentase order bertip")!.numFmt).toBe("0.00%");
   });
 
   it("sheet Progres: jenis harian/mingguan dan angka bertipe angka", async () => {

@@ -289,6 +289,9 @@ export const ORDER_PAGE_SIZE = 30;
 
 const hasPendingProof = sql<boolean>`EXISTS (SELECT 1 FROM tb_payment_submission WHERE tb_payment_submission.order_id = ${tbOrder.orderId} AND tb_payment_submission.submission_status = 'pending')`;
 
+/** Tip di bukti yang menunggu konfirmasi; null bila tidak ada bukti yang menunggu. */
+const pendingTip = sql<string | null>`(SELECT tb_payment_submission.tip_amount FROM tb_payment_submission WHERE tb_payment_submission.order_id = ${tbOrder.orderId} AND tb_payment_submission.submission_status = 'pending' LIMIT 1)`;
+
 /** Jumlah bukti pelanggan yang menunggu konfirmasi. */
 export async function countPendingProofs(): Promise<number> {
   const [row] = await db
@@ -330,6 +333,7 @@ export async function listOrders(filter: OrderListFilter) {
         gameCode: tbGame.gameCode,
         adminId: tbOrder.adminId,
         hasPendingProof: hasPendingProof.mapWith(Boolean),
+        pendingTip,
         accountCount: sql<number>`(SELECT COUNT(*) FROM tb_order_account WHERE tb_order_account.order_id = ${tbOrder.orderId})`.mapWith(
           Number,
         ),
@@ -419,6 +423,7 @@ export async function getOrderDetail(orderId: number) {
         paymentId: tbPayment.paymentId,
         paymentMethod: tbPayment.paymentMethod,
         amount: tbPayment.amount,
+        tipAmount: tbPayment.tipAmount,
         proofPath: tbPayment.proofPath,
         proofDeletedAt: tbPayment.proofDeletedAt,
         paymentDate: tbPayment.paymentDate,

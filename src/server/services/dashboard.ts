@@ -7,13 +7,14 @@ import { tbOrder, tbOrderDetail, tbPayment, tbProduct, viewMonthlyRevenue } from
 import { listOrders } from "./order";
 import { getTestimonialStats } from "./testimonial";
 
-/** Pendapatan harian: pembayaran per tanggal bayar, order batal tidak dihitung. */
+/** Penjualan dan tip harian: pembayaran per tanggal bayar, order batal tidak dihitung. */
 async function dailyRevenue(dates: string[]) {
   const day = sql<string>`DATE_FORMAT(${tbPayment.paymentDate}, '%Y-%m-%d')`;
   const rows = await db
     .select({
       key: day,
       revenue: sql<string>`SUM(${tbPayment.amount})`,
+      tip: sql<string>`SUM(${tbPayment.tipAmount})`,
       orders: sql<number>`COUNT(${tbPayment.orderId})`.mapWith(Number),
     })
     .from(tbPayment)
@@ -23,15 +24,20 @@ async function dailyRevenue(dates: string[]) {
   return fillSeries(dates, rows);
 }
 
-/** Pendapatan bulanan dari view_monthly_revenue. */
+/** Penjualan dan tip bulanan dari view_monthly_revenue. */
 async function monthlyRevenue(months: string[]) {
   const rows = await db
-    .select({ key: viewMonthlyRevenue.month, revenue: viewMonthlyRevenue.totalRevenue, orders: viewMonthlyRevenue.totalOrders })
+    .select({
+      key: viewMonthlyRevenue.month,
+      revenue: viewMonthlyRevenue.totalRevenue,
+      tip: viewMonthlyRevenue.totalTip,
+      orders: viewMonthlyRevenue.totalOrders,
+    })
     .from(viewMonthlyRevenue)
     .where(gte(viewMonthlyRevenue.month, months[0]!));
   return fillSeries(
     months,
-    rows.flatMap((row) => (row.key ? [{ key: row.key, revenue: row.revenue, orders: row.orders }] : [])),
+    rows.flatMap((row) => (row.key ? [{ key: row.key, revenue: row.revenue, tip: row.tip, orders: row.orders }] : [])),
   );
 }
 
@@ -95,6 +101,7 @@ export async function getDashboard(today: string = todayJakarta()) {
     stats: {
       revenueToday: todayPoint.revenue,
       revenueThisMonth: monthPoint.revenue,
+      tipThisMonth: monthPoint.tip,
       paymentsThisMonth: monthPoint.orders,
       ordersThisMonth,
       ongoing,

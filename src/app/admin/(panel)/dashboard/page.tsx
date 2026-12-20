@@ -23,15 +23,21 @@ export default async function DashboardPage() {
     <>
       <PageHeader
         title="Dashboard"
-        description={`Data per ${formatDateLabel(data.today)}. Pendapatan = pembayaran per tanggal bayar, order dibatalkan tidak dihitung.`}
+        description={`Data per ${formatDateLabel(data.today)}. Penjualan (tanpa tip) dan tip dihitung per tanggal bayar, order dibatalkan tidak dihitung.`}
       />
 
       <div className="mb-4 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
-        <StatTile label="Pendapatan hari ini" value={formatRupiah(stats.revenueToday)} />
+        <StatTile label="Penjualan hari ini" value={formatRupiah(stats.revenueToday)} />
         <StatTile
-          label="Pendapatan bulan ini"
+          label="Penjualan bulan ini"
           value={formatRupiah(stats.revenueThisMonth)}
           hint={`${stats.paymentsThisMonth} pembayaran`}
+        />
+        <StatTile label="Tip bulan ini" value={formatRupiah(stats.tipThisMonth)} />
+        <StatTile
+          label="Total diterima bulan ini"
+          value={formatRupiah(stats.revenueThisMonth + stats.tipThisMonth)}
+          hint="Penjualan + tip"
         />
         <StatTile label="Order bulan ini" value={String(stats.ordersThisMonth)} hint="Tidak termasuk yang dibatalkan" />
         <StatTile label="Sedang berjalan" value={String(stats.ongoing)} hint="Lunas atau dikerjakan" />

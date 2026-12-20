@@ -4,6 +4,7 @@ import { SearchIcon } from "lucide-react";
 import { useActionState } from "react";
 import { FormField } from "@/components/form-field";
 import { DetailStatusBadge, OrderStatusBadge } from "@/components/order-status-badge";
+import { PaymentBreakdown } from "@/components/payment-breakdown";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -88,6 +89,12 @@ function OrderCheckResultView({ result, gameUid }: { result: OrderCheckResult; g
           <dt className="text-muted-foreground">Total</dt>
           <dd className="font-heading text-lg font-extrabold tabular-nums">{formatRupiah(result.total)}</dd>
         </dl>
+
+        {result.paid ? (
+          <section aria-label="Rincian pembayaran" className="rounded-control bg-muted px-3 py-3">
+            <PaymentBreakdown amount={result.paid.amount} tip={result.paid.tip} totalLabel="Total dibayar" />
+          </section>
+        ) : null}
 
         {result.accounts.map((account) => (
           <section key={account.accountLabel} className="flex flex-col gap-2">

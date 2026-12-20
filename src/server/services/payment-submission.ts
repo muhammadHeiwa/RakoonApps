@@ -1,8 +1,9 @@
 import "server-only";
 import { and, count, desc, eq } from "drizzle-orm";
-import { formatDateTimeData } from "@/lib/format";
+import { formatDateTimeData, formatRupiah } from "@/lib/format";
 import type { PublicPaymentState } from "@/lib/self-order";
-import { paymentProofSchema, rejectReasonSchema, type PaymentProofInput } from "@/lib/validation/order";
+import { transferTotal } from "@/lib/tip";
+import { adminTipSchema, paymentProofSchema, rejectReasonSchema, type PaymentProofInput } from "@/lib/validation/order";
 import { db, type Tx } from "@/server/db";
 import { tbAdmin, tbCustomer, tbOrder, tbPayment, tbPaymentSubmission } from "@/server/db/schema";
 import { deleteProofFile, readProofFile, writeProofFile } from "@/server/proof-storage";
@@ -44,6 +45,12 @@ export async function submitPaymentProof(input: PaymentProofInput, file: unknown
         throw new ServiceError("Pesanan ini tidak sedang menunggu pembayaran.");
       }
       if (Number(order.totalPrice) <= 0) throw new ServiceError("Total pesanan belum ditentukan admin.");
+      const expected = transferTotal(order.totalPrice, data.tip);
+      if (Number(data.amount) !== expected) {
+        throw new ServiceError(
+          `Nominal harus ${formatRupiah(expected)} (total pesanan ${formatRupiah(order.totalPrice)} + tip ${formatRupiah(data.tip)}). Bila uang yang ditransfer berbeda, hubungi admin di Discord.`,
+        );
+      }
       if (await hasPendingSubmission(tx, order.orderId)) {
         throw new ServiceError("Bukti sebelumnya masih diperiksa admin.");
       }
@@ -61,6 +68,7 @@ export async function submitPaymentProof(input: PaymentProofInput, file: unknown
       await tx.insert(tbPaymentSubmission).values({
         orderId: order.orderId,
         amount: data.amount,
+        tipAmount: String(data.tip),
         proofPath,
         submittedAt: formatDateTimeData(new Date()),
       });
@@ -112,8 +120,10 @@ async function lockPending(tx: Tx, submissionId: number) {
 /**
  * Admin sudah memastikan uang masuk. Nominal tb_payment = total order (bayar penuh);
  * nominal yang diketik pelanggan tetap tersimpan di pengajuan. Status Lunas dari trigger DB.
+ * `tip` = koreksi admin sesuai uang yang masuk; tanpa koreksi memakai tip dari pelanggan.
  */
-export async function approveSubmission(submissionId: number, adminId: number): Promise<number> {
+export async function approveSubmission(submissionId: number, adminId: number, tip?: string): Promise<number> {
+  const correctedTip = tip === undefined ? null : adminTipSchema.parse(tip);
   try {
     return await db.transaction(async (tx) => {
       const { order, submission } = await lockPending(tx, submissionId);
@@ -121,6 +131,7 @@ export async function approveSubmission(submissionId: number, adminId: number): 
         orderId: order.orderId,
         paymentMethod: "qris",
         amount: order.totalPrice,
+        tipAmount: correctedTip === null ? submission.tipAmount : String(correctedTip),
         proofPath: submission.proofPath,
         paymentDate: submission.submittedAt,
         uploadedBy: adminId,
@@ -164,6 +175,7 @@ export async function listSubmissions(orderId: number) {
     .select({
       submissionId: tbPaymentSubmission.submissionId,
       amount: tbPaymentSubmission.amount,
+      tipAmount: tbPaymentSubmission.tipAmount,
       status: tbPaymentSubmission.submissionStatus,
       hasProof: tbPaymentSubmission.proofPath,
       rejectReason: tbPaymentSubmission.rejectReason,

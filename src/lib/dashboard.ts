@@ -1,6 +1,7 @@
 /**
  * Helper murni dashboard owner (periode & pengisian deret waktu).
- * Keputusan pemilik: pendapatan = pembayaran per tanggal bayar (order batal tidak dihitung),
+ * Keputusan pemilik: penjualan = tb_payment.amount (tanpa tip), tip = tb_payment.tip_amount,
+ * total diterima = penjualan + tip; semuanya per tanggal bayar (order batal tidak dihitung),
  * grafik 30 hari & 12 bulan terakhir, terlaris = baris yang dibeli langsung (isi paket tidak
  * dihitung) dari order 30 hari terakhir.
  */
@@ -23,15 +24,15 @@ export function lastNMonths(today: string, n: number): string[] {
   });
 }
 
-export type SeriesPoint = { key: string; revenue: number; orders: number; current: boolean };
+export type SeriesPoint = { key: string; revenue: number; tip: number; orders: number; current: boolean };
 
 /**
  * Isi deret waktu: setiap kunci (tanggal/bulan) mendapat nilai, 0 bila tidak ada data.
- * `revenue` dalam rupiah (number; jumlah toko kecil masih jauh di bawah batas presisi).
+ * `revenue` (penjualan tanpa tip) dan `tip` dalam rupiah (number; jumlah toko kecil masih jauh di bawah batas presisi).
  */
 export function fillSeries(
   keys: string[],
-  rows: { key: string; revenue: string | number | null; orders: number }[],
+  rows: { key: string; revenue: string | number | null; tip: string | number | null; orders: number }[],
 ): SeriesPoint[] {
   const byKey = new Map(rows.map((row) => [row.key, row]));
   return keys.map((key, index) => {
@@ -39,6 +40,7 @@ export function fillSeries(
     return {
       key,
       revenue: row?.revenue ? Number(row.revenue) : 0,
+      tip: row?.tip ? Number(row.tip) : 0,
       orders: row?.orders ?? 0,
       current: index === keys.length - 1,
     };

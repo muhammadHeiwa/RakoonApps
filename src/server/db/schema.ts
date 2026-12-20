@@ -261,7 +261,10 @@ export const tbPayment = mysqlTable(
       .notNull()
       .references(() => tbOrder.orderId, { onDelete: "cascade", onUpdate: "cascade" }),
     paymentMethod: mysqlEnum("payment_method", PAYMENT_METHODS).notNull(),
+    /** Selalu total order (penjualan), tidak termasuk tip. */
     amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+    /** Tip yang dikonfirmasi admin. */
+    tipAmount: decimal("tip_amount", { precision: 12, scale: 2 }).notNull().default("0"),
     proofPath: varchar("proof_path", { length: 255 }),
     proofDeletedAt: datetime("proof_deleted_at", { mode: "string" }),
     paymentDate: datetime("payment_date", { mode: "string" }).notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -281,8 +284,10 @@ export const tbPaymentSubmission = mysqlTable(
     orderId: int("order_id", { unsigned: true })
       .notNull()
       .references(() => tbOrder.orderId, { onDelete: "cascade", onUpdate: "cascade" }),
-    /** Nominal yang diketik pelanggan. */
+    /** Nominal yang diketik pelanggan (total order + tip). */
     amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+    /** Tip yang dinyatakan pelanggan; yang dikonfirmasi admin ada di tb_payment. */
+    tipAmount: decimal("tip_amount", { precision: 12, scale: 2 }).notNull().default("0"),
     /** Pindah ke tb_payment saat dikonfirmasi. */
     proofPath: varchar("proof_path", { length: 255 }),
     proofDeletedAt: datetime("proof_deleted_at", { mode: "string" }),
@@ -385,6 +390,7 @@ export const viewMonthlyRevenue = mysqlView("view_monthly_revenue", {
   month: varchar("month", { length: 7 }),
   totalOrders: bigint("total_orders", { mode: "number" }).notNull(),
   totalRevenue: decimal("total_revenue", { precision: 34, scale: 2 }),
+  totalTip: decimal("total_tip", { precision: 34, scale: 2 }),
 }).existing();
 
 export const viewBestSellingProducts = mysqlView("view_best_selling_products", {

@@ -6,13 +6,17 @@ import { toast } from "sonner";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatRupiah, formatRupiahInput } from "@/lib/format";
+import { PaymentBreakdown } from "@/components/payment-breakdown";
+import { RupiahInput } from "@/components/rupiah-input";
+import { formatRupiah } from "@/lib/format";
 import { PAYMENT_QR_SRC, SELF_ORDER_PAY_HOURS, type PublicPaymentState } from "@/lib/self-order";
 import { ADMIN_CONTACT } from "@/lib/site-links";
+import { TIP_RULE, transferTotal } from "@/lib/tip";
 import { ACCEPTED_PROOF_TYPES, MAX_PROOF_BYTES } from "@/lib/validation/order";
 import { submitPaymentProofAction } from "./order-actions";
+import { TipPicker } from "./tip-picker";
 
-/** Bayar lewat QR statis DANA lalu kirim bukti. Dipakai setelah self order dan di Cek pesanan. */
+/** Pilih tip (opsional), bayar lewat QR statis DANA, lalu kirim bukti. Dipakai setelah self order dan di Cek pesanan. */
 export function PaymentPanel({
   orderCode,
   gameUid,
@@ -28,6 +32,10 @@ export function PaymentPanel({
   autoCancel: boolean;
 }) {
   const [sent, setSent] = useState(false);
+  /** null = "Nominal lain" belum diisi dengan benar. */
+  const [tip, setTip] = useState<number | null>(0);
+  const [amount, setAmount] = useState(0);
+  const transfer = tip === null ? null : transferTotal(totalPrice, tip);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -41,8 +49,9 @@ export function PaymentPanel({
   }
 
   const copyTotal = async () => {
+    if (transfer === null) return;
     try {
-      await navigator.clipboard.writeText(String(Math.round(Number(totalPrice))));
+      await navigator.clipboard.writeText(String(transfer));
       toast.success("Nominal disalin.");
     } catch {
       toast.error("Gagal menyalin nominal.");
@@ -52,6 +61,12 @@ export function PaymentPanel({
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    if (tip === null || transfer === null) return setError(TIP_RULE);
+    if (amount !== transfer) {
+      return setError(
+        `Nominal yang dibayar harus ${formatRupiah(transfer)}. Bila uang yang ditransfer berbeda, hubungi admin di Discord.`,
+      );
+    }
     const file = formData.get("proof");
     if (!(file instanceof File) || file.size === 0) return setError("Pilih file bukti pembayaran.");
     if (file.size > MAX_PROOF_BYTES) return setError("Ukuran bukti maksimal 10 MB.");
@@ -60,6 +75,7 @@ export function PaymentPanel({
     }
     formData.set("orderCode", orderCode);
     formData.set("gameUid", gameUid);
+    formData.set("tip", String(tip));
     setError(null);
     startTransition(async () => {
       const result = await submitPaymentProofAction(formData);
@@ -80,14 +96,19 @@ export function PaymentPanel({
         </p>
       ) : null}
 
-      <div className="flex items-center justify-between gap-3 rounded-control bg-muted px-3 py-2">
-        <div>
-          <p className="text-xs text-muted-foreground">Total yang harus dibayar</p>
-          <p className="font-heading text-2xl font-extrabold tabular-nums">{formatRupiah(totalPrice)}</p>
+      <TipPicker onChange={setTip} />
+
+      <div className="flex flex-col gap-3 rounded-control bg-muted px-3 py-3">
+        <PaymentBreakdown amount={totalPrice} tip={tip} totalLabel={null} />
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+          <div aria-live="polite">
+            <p className="text-xs text-muted-foreground">Total yang harus ditransfer</p>
+            <p className="font-heading text-2xl font-extrabold tabular-nums">{transfer === null ? "-" : formatRupiah(transfer)}</p>
+          </div>
+          <Button type="button" variant="outline" size="lg" onClick={copyTotal} disabled={transfer === null}>
+            <CopyIcon /> Salin
+          </Button>
         </div>
-        <Button type="button" variant="outline" size="lg" onClick={copyTotal}>
-          <CopyIcon /> Salin
-        </Button>
       </div>
 
       <PaymentQr />
@@ -95,7 +116,7 @@ export function PaymentPanel({
       <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
         <li>Scan QR dengan DANA, e-wallet lain, atau mobile banking.</li>
         <li>
-          Ketik nominalnya tepat <b className="text-foreground">{formatRupiah(totalPrice)}</b>.
+          Ketik nominalnya tepat <b className="text-foreground">{transfer === null ? "-" : formatRupiah(transfer)}</b>.
         </li>
         <li>Simpan bukti berhasilnya, lalu kirim di bawah ini.</li>
       </ol>
@@ -107,17 +128,7 @@ export function PaymentPanel({
 
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <FormField label="Nominal yang dibayar" htmlFor="amount">
-          <Input
-            id="amount"
-            name="amount"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={20}
-            placeholder="Rp0"
-            onChange={(event) => formatAmountField(event.currentTarget)}
-            className="h-11 tabular-nums"
-            required
-          />
+          <RupiahInput id="amount" name="amount" onAmountChange={setAmount} className="h-11 tabular-nums" required />
         </FormField>
         <FormField label="Bukti pembayaran" htmlFor="proof" hint="JPG, PNG, atau WebP, maks. 10 MB.">
           <Input id="proof" name="proof" type="file" accept={ACCEPTED_PROOF_TYPES.join(",")} className="h-11 py-2" required />
@@ -133,17 +144,6 @@ export function PaymentPanel({
       </form>
     </section>
   );
-}
-
-/** Tulis ulang isi input sebagai Rupiah; kursor tetap di angka yang sama walau titik bertambah/berkurang. */
-function formatAmountField(input: HTMLInputElement) {
-  const digitsAfterCaret = input.value.slice(input.selectionStart ?? input.value.length).replace(/\D/g, "").length;
-  input.value = formatRupiahInput(input.value);
-  let caret = input.value.length;
-  for (let left = digitsAfterCaret; left > 0 && caret > 0; caret--) {
-    if (/\d/.test(input.value[caret - 1]!)) left--;
-  }
-  input.setSelectionRange(caret, caret);
 }
 
 function PaymentQr() {

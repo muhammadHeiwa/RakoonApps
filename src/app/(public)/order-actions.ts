@@ -45,7 +45,7 @@ export async function submitPaymentProofAction(formData: FormData): Promise<Acti
 
     hitRateLimit(ipKey, HOUR_MS);
     try {
-      await submitPaymentProof({ orderCode, gameUid: text("gameUid"), amount: text("amount") }, formData.get("proof"));
+      await submitPaymentProof({ orderCode, gameUid: text("gameUid"), amount: text("amount"), tip: text("tip") }, formData.get("proof"));
     } catch (err) {
       if (err instanceof OrderNotFoundError) hitRateLimit(codeKey, HOUR_MS);
       throw err;

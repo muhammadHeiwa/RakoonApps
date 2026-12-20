@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { needsStartDate } from "@/lib/catalog";
 import { formatDateLabel, formatDateTimeLabel, formatRupiah } from "@/lib/format";
 import { isFinalStatus, PAYMENT_METHOD_LABELS } from "@/lib/status";
+import { transferTotal } from "@/lib/tip";
 import { requireAdmin } from "@/server/auth/session";
 import { getDiscordConfig, isDiscordConfigured } from "@/server/discord/client";
 import { getOrderDetail, type OrderDetail } from "@/server/services/order";
@@ -231,8 +232,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ or
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
                   <dt className="text-muted-foreground">Metode</dt>
                   <dd>{PAYMENT_METHOD_LABELS[order.payment.paymentMethod]}</dd>
-                  <dt className="text-muted-foreground">Nominal</dt>
+                  <dt className="text-muted-foreground">Total pesanan</dt>
                   <dd className="tabular-nums">{formatRupiah(order.payment.amount)}</dd>
+                  <dt className="text-muted-foreground">Tip</dt>
+                  <dd className="tabular-nums">{formatRupiah(order.payment.tipAmount)}</dd>
+                  <dt className="text-muted-foreground">Total dibayar</dt>
+                  <dd className="font-semibold tabular-nums">{formatRupiah(transferTotal(order.payment.amount, order.payment.tipAmount))}</dd>
                   <dt className="text-muted-foreground">Tanggal</dt>
                   <dd>{formatDateTimeLabel(order.payment.paymentDate)}</dd>
                   <dt className="text-muted-foreground">Dicatat oleh</dt>

@@ -12,7 +12,7 @@ import type { ReportData } from "@/server/services/report";
  *   jam dinding Asia/Jakarta (Excel tidak menyimpan zona waktu).
  */
 
-type CellKind = "text" | "integer" | "money" | "datetime" | "date" | "month";
+type CellKind = "text" | "integer" | "money" | "percent" | "datetime" | "date" | "month";
 type RawValue = string | number | null;
 type ColumnSpec<T> = {
   header: string;
@@ -24,6 +24,7 @@ const NUM_FMT: Record<CellKind, string | undefined> = {
   text: undefined,
   integer: "0",
   money: '"Rp"#,##0',
+  percent: "0.00%",
   datetime: "yyyy-mm-dd hh:mm:ss",
   date: "yyyy-mm-dd",
   month: "yyyy-mm",
@@ -45,6 +46,7 @@ function cellValue(kind: CellKind, raw: RawValue): ExcelJS.CellValue {
   switch (kind) {
     case "integer":
     case "money":
+    case "percent":
       return typeof raw === "number" ? raw : Number(raw);
     case "datetime":
     case "date":
@@ -107,6 +109,7 @@ export const REPORT_SHEETS = [
   "Detail penjualan",
   "Pendapatan harian",
   "Pendapatan bulanan",
+  "Tip",
   "Produk terlaris",
   "Pelanggan",
   "Progres",
@@ -126,16 +129,31 @@ export async function buildReportWorkbook(data: ReportData): Promise<Buffer> {
     { metric: "Total pesanan", kind: "integer", value: summary.totalOrders, note: "Pesanan sesuai filter" },
     { metric: "Pesanan lunas", kind: "integer", value: summary.paidOrders, note: "Pesanan sesuai filter yang sudah dibayar" },
     {
-      metric: "Total pendapatan",
+      metric: "Penjualan",
       kind: "money",
-      value: money(summary.revenueCents),
-      note: "Pembayaran per tanggal bayar dalam periode; pesanan dibatalkan tidak dihitung",
+      value: money(summary.salesCents),
+      note: "Pembayaran tanpa tip, per tanggal bayar dalam periode; pesanan dibatalkan tidak dihitung",
+    },
+    { metric: "Tip", kind: "money", value: money(summary.tipCents), note: "Tip dari pembayaran yang sama" },
+    { metric: "Total diterima", kind: "money", value: money(summary.salesCents + summary.tipCents), note: "Penjualan + Tip" },
+    { metric: "Order dengan tip", kind: "integer", value: summary.tippedCount, note: `Dari ${summary.paymentCount} pembayaran dalam periode` },
+    {
+      metric: "Rata-rata tip",
+      kind: "money",
+      value: money(summary.averageTipCents),
+      note: "Tip / jumlah order dengan tip",
+    },
+    {
+      metric: "Persentase order bertip",
+      kind: "percent",
+      value: summary.paymentCount > 0 ? summary.tippedCount / summary.paymentCount : 0,
+      note: "Order dengan tip / jumlah pembayaran dalam periode",
     },
     {
       metric: "Rata-rata nilai transaksi",
       kind: "money",
       value: money(summary.averageCents),
-      note: `Total pendapatan / ${summary.paymentCount} pembayaran`,
+      note: `Penjualan / ${summary.paymentCount} pembayaran`,
     },
     { metric: "Pelanggan aktif", kind: "integer", value: summary.activeCustomers, note: "Pelanggan dengan pesanan sesuai filter" },
   ];
@@ -163,6 +181,12 @@ export async function buildReportWorkbook(data: ReportData): Promise<Buffer> {
       { header: "Admin pencatat", kind: "text", value: (row) => row.adminName ?? "Self order" },
       { header: "Jumlah akun", kind: "integer", value: (row) => row.accountCount },
       { header: "Total", kind: "money", value: (row) => row.totalPrice },
+      { header: "Tip", kind: "money", value: (row) => row.tipAmount },
+      {
+        header: "Total dibayar",
+        kind: "money",
+        value: (row) => (row.paidAmount === null ? null : Number(row.paidAmount) + Number(row.tipAmount)),
+      },
       { header: "Metode bayar", kind: "text", value: (row) => (row.paymentMethod ? PAYMENT_METHOD_LABELS[row.paymentMethod] : null) },
       { header: "Tanggal bayar", kind: "datetime", value: (row) => row.paymentDate },
       { header: "Status", kind: "text", value: (row) => statusLabel(row.orderStatus) },
@@ -194,7 +218,9 @@ export async function buildReportWorkbook(data: ReportData): Promise<Buffer> {
     [
       { header: "Tanggal bayar", kind: "date", value: (row) => row.key },
       { header: "Jumlah pembayaran", kind: "integer", value: (row) => row.payments },
-      { header: "Pendapatan", kind: "money", value: (row) => money(row.revenueCents) },
+      { header: "Penjualan", kind: "money", value: (row) => money(row.salesCents) },
+      { header: "Tip", kind: "money", value: (row) => money(row.tipCents) },
+      { header: "Total diterima", kind: "money", value: (row) => money(row.salesCents + row.tipCents) },
     ],
     data.dailyRevenue,
   );
@@ -204,9 +230,24 @@ export async function buildReportWorkbook(data: ReportData): Promise<Buffer> {
     [
       { header: "Bulan", kind: "month", value: (row) => row.key },
       { header: "Jumlah pembayaran", kind: "integer", value: (row) => row.payments },
-      { header: "Pendapatan", kind: "money", value: (row) => money(row.revenueCents) },
+      { header: "Penjualan", kind: "money", value: (row) => money(row.salesCents) },
+      { header: "Tip", kind: "money", value: (row) => money(row.tipCents) },
+      { header: "Total diterima", kind: "money", value: (row) => money(row.salesCents + row.tipCents) },
     ],
     data.monthlyRevenue,
+  );
+
+  // Tip per pembayaran (tanggal bayar)
+  addTableSheet(
+    workbook,
+    "Tip",
+    [
+      { header: "Tanggal bayar", kind: "datetime", value: (row) => row.paymentDate },
+      { header: "Kode pesanan", kind: "text", value: (row) => row.orderCode },
+      { header: "Pelanggan", kind: "text", value: (row) => row.customerName },
+      { header: "Tip", kind: "money", value: (row) => row.tipAmount },
+    ],
+    data.tips,
   );
 
   // 5. Produk terlaris

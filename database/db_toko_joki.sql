@@ -183,11 +183,13 @@ CREATE TABLE tb_payment (
     payment_id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     order_id            INT UNSIGNED  NOT NULL,
     payment_method      ENUM('qris','bank_transfer') NOT NULL,
-    amount              DECIMAL(12,2) NOT NULL,
+    amount              DECIMAL(12,2) NOT NULL,         -- always the order total (sales), never includes the tip
+    tip_amount          DECIMAL(12,2) NOT NULL DEFAULT 0, -- tip confirmed by the admin
     proof_path          VARCHAR(255)  NULL,             -- file location in storage; NULL after the file is purged
     proof_deleted_at    DATETIME      NULL,             -- proof files are purged 30-40 days after payment
     payment_date        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     uploaded_by         INT UNSIGNED  NULL,             -- admin_id
+    CONSTRAINT chk_payment_tip CHECK (tip_amount >= 0),
     CONSTRAINT uq_payment_order UNIQUE (order_id),      -- full payment only, one payment per order
     CONSTRAINT fk_payment_order FOREIGN KEY (order_id) REFERENCES tb_order (order_id)
         ON UPDATE CASCADE ON DELETE CASCADE,
@@ -200,7 +202,8 @@ CREATE TABLE tb_payment (
 CREATE TABLE tb_payment_submission (
     submission_id     INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     order_id          INT UNSIGNED  NOT NULL,
-    amount            DECIMAL(12,2) NOT NULL,           -- amount typed by the customer
+    amount            DECIMAL(12,2) NOT NULL,           -- amount typed by the customer (order total + tip)
+    tip_amount        DECIMAL(12,2) NOT NULL DEFAULT 0, -- tip stated by the customer
     proof_path        VARCHAR(255)  NULL,               -- moves to tb_payment when approved
     proof_deleted_at  DATETIME      NULL,
     submission_status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
@@ -208,6 +211,7 @@ CREATE TABLE tb_payment_submission (
     submitted_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     reviewed_by       INT UNSIGNED  NULL,               -- admin_id
     reviewed_at       DATETIME      NULL,
+    CONSTRAINT chk_submission_tip CHECK (tip_amount >= 0),
     CONSTRAINT fk_submission_order FOREIGN KEY (order_id) REFERENCES tb_order (order_id)
         ON UPDATE CASCADE ON DELETE CASCADE,
     CONSTRAINT fk_submission_admin FOREIGN KEY (reviewed_by) REFERENCES tb_admin (admin_id)
@@ -340,7 +344,8 @@ WHERE tb_order.order_status IN ('paid','in_progress')
 CREATE VIEW view_monthly_revenue AS
 SELECT DATE_FORMAT(tb_payment.payment_date, '%Y-%m') AS month,
        COUNT(tb_payment.order_id) AS total_orders,
-       SUM(tb_payment.amount) AS total_revenue
+       SUM(tb_payment.amount) AS total_revenue,
+       SUM(tb_payment.tip_amount) AS total_tip
 FROM tb_payment
 JOIN tb_order ON tb_payment.order_id = tb_order.order_id
 WHERE tb_order.order_status <> 'cancelled'

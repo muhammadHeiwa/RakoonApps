@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { formatDateData } from "@/lib/format";
-import { ACCEPTED_PROOF_TYPES, MAX_PROOF_BYTES, paymentMethodSchema } from "@/lib/validation/order";
+import { ACCEPTED_PROOF_TYPES, adminTipSchema, MAX_PROOF_BYTES, paymentMethodSchema } from "@/lib/validation/order";
 import { db } from "@/server/db";
 import { tbOrder, tbPayment } from "@/server/db/schema";
 import {
@@ -41,8 +41,9 @@ export function newProofPath(orderCode: string): string {
  * Status order menjadi "paid" OTOMATIS lewat trigger trg_payment_after_insert;
  * aplikasi tidak mengubah status order di sini.
  */
-export async function recordPayment(orderId: number, adminId: number, method: unknown, file: unknown) {
+export async function recordPayment(orderId: number, adminId: number, method: unknown, file: unknown, tip = "") {
   const paymentMethod = paymentMethodSchema.parse(method);
+  const tipAmount = adminTipSchema.parse(tip);
   validateProofFile(file);
   const webp = await proofToWebp(file);
 
@@ -70,7 +71,8 @@ export async function recordPayment(orderId: number, adminId: number, method: un
       await tx.insert(tbPayment).values({
         orderId,
         paymentMethod,
-        amount: order.totalPrice, // bayar penuh
+        amount: order.totalPrice, // bayar penuh, tip terpisah
+        tipAmount: String(tipAmount),
         proofPath: relativePath,
         uploadedBy: adminId,
       });

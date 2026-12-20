@@ -21,8 +21,10 @@ import {
 /**
  * Data laporan Excel (khusus owner). Definisi (keputusan pemilik, sama dengan dashboard):
  * - Filter tanggal + status berlaku pada TANGGAL PESAN untuk transaksi, detail, terlaris, pelanggan.
- * - Pendapatan = pembayaran per TANGGAL BAYAR dalam rentang, order dibatalkan tidak dihitung
+ * - Pendapatan (penjualan & tip) = pembayaran per TANGGAL BAYAR dalam rentang, order dibatalkan tidak dihitung
  *   (filter status tidak berlaku di sini).
+ * - Penjualan = tb_payment.amount, Tip = tb_payment.tip_amount, Total diterima = Penjualan + Tip.
+ *   Terlaris dan total belanja pelanggan tidak memasukkan tip.
  * - Detail penjualan & terlaris hanya baris yang dibeli langsung (isi paket berharga 0 tidak ikut).
  * - Progres: item harian/mingguan (termasuk isi paket) dari pesanan sesuai filter, item dibatalkan tidak ikut.
  * Kolom yang TIDAK pernah diambil: notes, proof_path, discord_ticket_id, password_hash.
@@ -40,6 +42,9 @@ export type ReportTransaction = {
   adminName: string | null;
   accountCount: number;
   totalPrice: string;
+  /** null = belum dibayar. */
+  paidAmount: string | null;
+  tipAmount: string | null;
   paymentMethod: PaymentMethod | null;
   paymentDate: string | null;
   orderStatus: OrderStatus;
@@ -57,7 +62,9 @@ export type ReportDetail = {
   subtotal: string;
 };
 
-export type RevenuePoint = { key: string; payments: number; revenueCents: number };
+export type RevenuePoint = { key: string; payments: number; salesCents: number; tipCents: number };
+
+export type ReportTip = { paymentDate: string; orderCode: string; customerName: string; tipAmount: string };
 
 export type BestSeller = { productId: number; productName: string; timesOrdered: number; totalQty: number; revenueCents: number };
 
@@ -87,9 +94,14 @@ export type ReportProgress = {
 export type ReportSummary = {
   totalOrders: number;
   paidOrders: number;
-  revenueCents: number;
+  salesCents: number;
+  tipCents: number;
   paymentCount: number;
   averageCents: number;
+  /** Pembayaran dalam periode yang punya tip. */
+  tippedCount: number;
+  /** Rata-rata tip per order bertip. */
+  averageTipCents: number;
   activeCustomers: number;
 };
 
@@ -100,6 +112,7 @@ export type ReportData = {
   details: ReportDetail[];
   dailyRevenue: RevenuePoint[];
   monthlyRevenue: RevenuePoint[];
+  tips: ReportTip[];
   bestSellers: BestSeller[];
   customers: ReportCustomer[];
   progress: ReportProgress[];
@@ -129,13 +142,14 @@ async function categoryPaths() {
 }
 
 /** Jumlahkan pembayaran per kunci (tanggal/bulan); kunci tanpa pembayaran tetap muncul dengan 0. */
-function revenueSeries(keys: string[], payments: { key: string; cents: number }[]): RevenuePoint[] {
-  const byKey = new Map(keys.map((key) => [key, { key, payments: 0, revenueCents: 0 }]));
+function revenueSeries(keys: string[], payments: { key: string; salesCents: number; tipCents: number }[]): RevenuePoint[] {
+  const byKey = new Map(keys.map((key) => [key, { key, payments: 0, salesCents: 0, tipCents: 0 }]));
   for (const payment of payments) {
     const point = byKey.get(payment.key);
     if (!point) continue;
     point.payments += 1;
-    point.revenueCents += payment.cents;
+    point.salesCents += payment.salesCents;
+    point.tipCents += payment.tipCents;
   }
   return [...byKey.values()];
 }
@@ -163,6 +177,8 @@ export async function getReportData(input: ReportFilterInput): Promise<ReportDat
         adminName: tbAdmin.adminName,
         accountCount,
         totalPrice: tbOrder.totalPrice,
+        paidAmount: tbPayment.amount,
+        tipAmount: tbPayment.tipAmount,
         paymentMethod: tbPayment.paymentMethod,
         paymentDate: tbPayment.paymentDate,
         orderStatus: tbOrder.orderStatus,
@@ -193,10 +209,18 @@ export async function getReportData(input: ReportFilterInput): Promise<ReportDat
       .where(and(orderInFilter, isNull(tbOrderDetail.parentDetailId)))
       .orderBy(asc(tbOrder.orderDate), asc(tbOrder.orderId), asc(tbOrderDetail.orderDetailId)),
     db
-      .select({ paymentDate: tbPayment.paymentDate, amount: tbPayment.amount })
+      .select({
+        paymentDate: tbPayment.paymentDate,
+        amount: tbPayment.amount,
+        tipAmount: tbPayment.tipAmount,
+        orderCode: tbOrder.orderCode,
+        customerName: tbCustomer.customerName,
+      })
       .from(tbPayment)
       .innerJoin(tbOrder, eq(tbOrder.orderId, tbPayment.orderId))
-      .where(and(gte(tbPayment.paymentDate, start), lte(tbPayment.paymentDate, end), ne(tbOrder.orderStatus, "cancelled"))),
+      .innerJoin(tbCustomer, eq(tbCustomer.customerId, tbOrder.customerId))
+      .where(and(gte(tbPayment.paymentDate, start), lte(tbPayment.paymentDate, end), ne(tbOrder.orderStatus, "cancelled")))
+      .orderBy(asc(tbPayment.paymentDate), asc(tbPayment.paymentId)),
     categoryPaths(),
     db
       .select({
@@ -246,14 +270,18 @@ export async function getReportData(input: ReportFilterInput): Promise<ReportDat
   }));
 
   // Pendapatan per tanggal bayar.
-  const payments = paymentRows.map((row) => ({ date: row.paymentDate.slice(0, 10), cents: toCents(row.amount) }));
+  const payments = paymentRows.map((row) => ({
+    date: row.paymentDate.slice(0, 10),
+    salesCents: toCents(row.amount),
+    tipCents: toCents(row.tipAmount),
+  }));
   const dailyRevenue = revenueSeries(
     datesBetween(filter.from, filter.to),
-    payments.map((p) => ({ key: p.date, cents: p.cents })),
+    payments.map((p) => ({ ...p, key: p.date })),
   );
   const monthlyRevenue = revenueSeries(
     monthsBetween(filter.from, filter.to),
-    payments.map((p) => ({ key: p.date.slice(0, 7), cents: p.cents })),
+    payments.map((p) => ({ ...p, key: p.date.slice(0, 7) })),
   );
 
   // Produk terlaris (nama produk saat ini; baris paket dihitung sebagai produk paket).
@@ -296,21 +324,27 @@ export async function getReportData(input: ReportFilterInput): Promise<ReportDat
     (a, b) => b.spentCents - a.spentCents || a.customerName.localeCompare(b.customerName),
   );
 
-  const revenueCents = payments.reduce((sum, p) => sum + p.cents, 0);
+  const salesCents = payments.reduce((sum, p) => sum + p.salesCents, 0);
+  const tipCents = payments.reduce((sum, p) => sum + p.tipCents, 0);
+  const tips = paymentRows.filter((row) => Number(row.tipAmount) > 0);
   return {
     filter: { from: filter.from, to: filter.to, statuses: filter.statuses },
     summary: {
       totalOrders: transactions.length,
       paidOrders: transactions.filter((order) => order.paymentDate !== null).length,
-      revenueCents,
+      salesCents,
+      tipCents,
       paymentCount: payments.length,
-      averageCents: payments.length > 0 ? Math.round(revenueCents / payments.length) : 0,
+      averageCents: payments.length > 0 ? Math.round(salesCents / payments.length) : 0,
+      tippedCount: tips.length,
+      averageTipCents: tips.length > 0 ? Math.round(tipCents / tips.length) : 0,
       activeCustomers: customersById.size,
     },
     transactions,
     details,
     dailyRevenue,
     monthlyRevenue,
+    tips: tips.map(({ paymentDate, orderCode, customerName, tipAmount }) => ({ paymentDate, orderCode, customerName, tipAmount })),
     bestSellers,
     customers,
     progress,

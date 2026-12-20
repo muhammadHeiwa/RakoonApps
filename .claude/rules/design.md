@@ -52,7 +52,7 @@ Aturan:
   - Tetap padat (`--surface`): input, select, tombol, chip filter, tabel/isi teks, tooltip grafik, toast. Badge status tetap memakai warna status.
   - `prefers-reduced-transparency: reduce` → semua token kaca kembali padat dan bulatan hilang.
 - Teks wajib kontras ≥ 4.5:1 di kedua tema. Teks di atas gradasi hanya jika putih, tebal, dan ≥ 18px.
-- Grafik: periode berjalan `--primary`, periode lain `--secondary` dengan opacity ~55%.
+- Grafik: periode berjalan `--primary`, periode lain `--secondary` dengan opacity ~55%; tip ditumpuk di atasnya dengan `--accent-mint`.
 - Mode terang & gelap wajib ada: default mengikuti sistem, toggle manual disimpan di cookie.
 
 ## Tipografi
@@ -78,10 +78,10 @@ Aturan:
 - **Master data > Produk & kategori — hapus & arsip**: tombol "Tampilkan arsip / Sembunyikan arsip" (ikon `Archive`, outline) di header. Kategori nonaktif menampilkan ikon hapus (`Trash2`, merah) bila cabangnya belum punya transaksi, atau ikon arsip (`Archive`) bila sudah; dialog konfirmasi menyebut jumlah sub-kategori dan produk yang ikut. Kategori diarsip tampil dengan badge netral "Arsip" dan tombol pulihkan (`ArchiveRestore`) saja. Tabel produk: badge "Arsip", filter status "Diarsip", tombol "Arsipkan" (produk nonaktif yang pernah dipesan) dan "Pulihkan".
 - **Master data > Pelanggan**: tabel (nama → link ke daftar pesanan pelanggan, UID game + tombol ubah `Pencil` yang membuka dialog, atau "Belum diisi", TikTok `@username`, Discord utama, jumlah pesanan, total belanja, pesanan terakhir) dengan kotak cari dan paginasi seperti daftar Pesanan.
 
-- **Self order** (`checkout-dialog.tsx`): tombol utama "Pesan sekarang" di panel simulasi membuka dialog: ringkasan + data pelanggan → kode order + panel bayar (`payment-panel.tsx`: total + salin, QR berlatar putih + simpan, form nominal & bukti). Panel yang sama tampil di Cek pesanan. "Pesan lewat Discord" menjadi tombol outline.
+- **Self order** (`checkout-dialog.tsx`): tombol utama "Pesan sekarang" di panel simulasi membuka dialog: ringkasan + data pelanggan → kode order + panel bayar (`payment-panel.tsx`: pilihan tip (`tip-picker.tsx`, chip radio), rincian + total transfer + salin, QR berlatar putih + simpan, form nominal & bukti). Panel yang sama tampil di Cek pesanan. "Pesan lewat Discord" menjadi tombol outline.
 - **Testimoni**: modal di Cek pesanan (`testimonial-dialog.tsx`, rating = radio bawaan bergambar bintang 44px, warna `--primary`). "Kata mereka" (`testimonial-section.tsx`) di pricelist: di bawah panel simulasi (desktop, kolom kanan bisa digulir sendiri) atau di bawah daftar produk (HP); disembunyikan bila kosong. `/admin/testimoni`: tabel + filter stage/rating/status, tombol ikon tampilkan/sembunyikan (`Eye`/`EyeOff`) dan hapus.
 - **Progres di Cek pesanan** (`order-progress.tsx`): kotak ringkasan dengan bar Harian / Mingguan + persen, lalu kartu per item (bar, periode, kalender atau daftar minggu yang bisa dibuka). Tampilan kalender, daftar minggu, dan bar ada di `components/progress/`, dipakai bersama panel admin.
-- **Konfirmasi bukti**: chip "Perlu konfirmasi (n)" di daftar Pesanan; kartu Pembayaran di detail order menampilkan bukti, nominal pelanggan vs total (peringatan bila beda), tombol Konfirmasi / Tolak.
+- **Konfirmasi bukti**: chip "Perlu konfirmasi (n)" di daftar Pesanan; kartu Pembayaran di detail order menampilkan bukti, rincian Total pesanan + Tip = Total diharapkan, tombol Konfirmasi (dialog dengan koreksi tip) / Tolak.
 
 ## Referensi layar
 Wireframe ada di canvas "Desain UI toko joki" (Pricelist + simulasi, Cek pesanan, Dashboard owner, Master data produk, Input order & pembayaran, Detail order & log progres).
