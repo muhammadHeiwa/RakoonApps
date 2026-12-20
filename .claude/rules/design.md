@@ -45,7 +45,7 @@ Status (terpisah dari warna brand):
 | Netral / Nonaktif / Antre | `#EDF1EF` / `#56665F` | `#1F2A26` / `#9DB0A8` |
 
 Aturan:
-- Gradasi brand hanya sebagai **aksen**: garis tipis di atas header publik, hero kecil di pricelist, indikator menu aktif, batang grafik periode berjalan, dan **bulatan latar liquid glass** (lihat di bawah). Bukan latar halaman penuh yang pekat atau latar teks panjang.
+- Gradasi brand hanya sebagai **aksen**: garis tipis di atas header publik, indikator menu aktif, batang grafik periode berjalan, dan **bulatan latar liquid glass** (lihat di bawah). Bukan latar halaman penuh yang pekat atau latar teks panjang.
 - **Liquid glass (halus)**, publik + admin. Latar: 3 bulatan gradasi brand samar (`--glass-blob-1..3`) yang diam di tempat (`body::before`). Token di `globals.css`, dipakai lewat kelas Tailwind:
   - Kartu (`Card`, kartu produk, kartu pesanan): `bg-glass` + `shadow-glass` (garis terang tipis di tepi atas + bayangan lembut), tanpa blur.
   - Lapisan mengambang (header publik & admin, sidebar, bar sticky/bawah, dialog, sheet): `bg-glass-strong` + `backdrop-blur-xl backdrop-saturate-150`, border `border-glass-border`. Overlay dialog `bg-black/40` + blur tipis.
@@ -70,7 +70,7 @@ Aturan:
 - Status aktif/nonaktif di form memakai **switch** (`components/ui/switch.tsx`, Radix dari paket `radix-ui`), bukan checkbox; di form produk letaknya satu baris penuh tepat di atas tombol Simpan, dengan keterangan efeknya.
 
 ## Layout
-- **Publik (mobile-first)**: header (logo + nama, menu Pricelist / Cek pesanan, toggle tema). Pricelist: chip filter kategori, kartu produk dalam grid `auto-fill minmax(240px, 1fr)` (gambar 16:9 di atas bila ada, deskripsi `line-clamp-2`; dialog detail: gambar + deskripsi lengkap; gambar gagal dimuat → kotak netral ikon `ImageOff`), panel simulasi di samping (desktop) atau di bawah/sheet (mobile). Kontainer maks 1200px.
+- **Publik (mobile-first)**: header (logo + nama, menu Pricelist / Cek pesanan, toggle tema). Pricelist: banner pemilik `public/brand/rakoonapps-banner.png` (tampil utuh selebar kontainer, `h1` hanya untuk pembaca layar), chip filter kategori, kartu produk dalam grid `auto-fill minmax(240px, 1fr)` (gambar 16:9 di atas bila ada, deskripsi `line-clamp-2`; dialog detail: gambar + deskripsi lengkap; gambar gagal dimuat → kotak netral ikon `ImageOff`), panel simulasi di samping (desktop) atau di bawah/sheet (mobile). Kontainer maks 1200px.
 - **Footer publik** (`components/public-footer.tsx`, kaca seperti header): logo + deskripsi singkat + menu, kolom "Contact person" (Discord admin/owner, ikon `Headset`), kolom "Komunitas" (Server Discord `UsersRound`, TikTok `Music2`, YouTube `MonitorPlay`), baris © + versi aplikasi (`version` di `package.json`). Semua link dari `src/lib/site-links.ts`, buka tab baru (`noopener noreferrer`), tinggi minimal 44px. Halaman dengan bar bawah tetap memberi atribut `data-bottom-bar` agar footer tidak tertutup di HP.
 - **Admin (desktop-first)**: sidebar kiri 240–260px (logo, Dashboard [owner], Laporan [owner], Pesanan, Input order, Testimoni, Master data: Produk & kategori, Game & patch, Pelanggan, Admin) dan konten di kanan. Tetap bisa dipakai di tablet/HP: sidebar jadi drawer, tabel bisa digeser horizontal.
 - **Laporan** (`/admin/laporan`, owner): kartu filter (dua input tanggal, checkbox status, tombol utama "Unduh Excel" dengan ikon unduh) + kartu "Isi file". Form GET biasa ke `/api/reports/xlsx`, tanpa JavaScript tambahan.

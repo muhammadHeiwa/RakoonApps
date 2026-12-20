@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { getCatalog, listPublicGames } from "@/server/services/pricelist";
@@ -16,12 +17,16 @@ export default async function PricelistPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <section className="relative mb-6 overflow-hidden rounded-card bg-brand-gradient px-5 py-6 text-white">
-        <h1 className="text-[28px] font-extrabold text-white sm:text-[32px]">Pricelist joki</h1>
-        <p className="mt-1 text-lg font-bold">
-          {game ? game.gameName : "Belum ada produk"}
-        </p>
-      </section>
+      <h1 className="sr-only">Pricelist joki{game ? ` ${game.gameName}` : ""}</h1>
+      <Image
+        src="/brand/rakoonapps-banner.png"
+        alt="RakoonApps. Proses rapi penuh perhatian, hasil memuaskan tanpa keraguan. Honkai: Star Rail"
+        width={1960}
+        height={256}
+        sizes="(min-width: 1200px) 1200px, 100vw"
+        preload
+        className="mb-6 h-auto w-full rounded-card"
+      />
 
       {games.length > 1 ? (
         <nav aria-label="Pilih game" className="mb-4 flex flex-wrap gap-2">
