@@ -12,6 +12,7 @@ import {
   type APIEmbed,
   type RESTPostAPIChannelMessageJSONBody,
 } from "discord-api-types/v10";
+import { formatRupiah } from "@/lib/format";
 
 /** Warna token brand (design.md): primary #17734F, secondary #2563C9. */
 export const EMBED_COLOR_PRIMARY = 0x17734f;
@@ -115,4 +116,77 @@ export function buildUpdateMessage(input: UpdateInput): RESTPostAPIChannelMessag
     },
     input.mentionUserId,
   );
+}
+
+/** Escape karakter markdown Discord pada teks isian pelanggan (nama, username). */
+export function escapeMarkdown(text: string): string {
+  return text.replace(/([\\*_~`|>#[\]()-])/g, "\\$1");
+}
+
+export type NewOrderItem = { productName: string; qty: number };
+
+export type NewOrderNotificationInput = {
+  orderCode: string;
+  customerName: string;
+  discordUsername: string | null;
+  gameName: string;
+  totalPrice: string;
+  /** Label tanggal pesan (formatDateTimeLabel). */
+  orderDateLabel: string;
+  /** Item tingkat atas saja (isi paket tidak ikut). */
+  items: NewOrderItem[];
+  /** Link ke detail order di panel admin; null bila DOMAIN_URL kosong. */
+  adminUrl: string | null;
+};
+
+const ITEM_LIMIT = 1024;
+
+/**
+ * Notifikasi channel admin saat ada self order baru. Tanpa UID game (kode + UID = akses Cek pesanan)
+ * dan tanpa mention apa pun.
+ */
+export function buildNewOrderNotification(input: NewOrderNotificationInput): RESTPostAPIChannelMessageJSONBody {
+  const lines = input.items.map((item) => `• ${escapeMarkdown(item.productName)} ×${item.qty}`);
+  let itemText = "";
+  for (const [index, line] of lines.entries()) {
+    const more = `… dan ${lines.length - index} lainnya`;
+    const next = itemText ? `${itemText}\n${line}` : line;
+    if (next.length + (index < lines.length - 1 ? more.length + 1 : 0) > ITEM_LIMIT) {
+      itemText = itemText ? `${itemText}\n${more}` : more;
+      break;
+    }
+    itemText = next;
+  }
+
+  const embed: APIEmbed = {
+    color: EMBED_COLOR_SECONDARY,
+    title: `Pesanan baru: ${input.orderCode}`,
+    ...(input.adminUrl ? { url: input.adminUrl } : {}),
+    description: "Self order masuk dan menunggu pembayaran.",
+    fields: [
+      { name: "Pelanggan", value: escapeMarkdown(input.customerName).slice(0, 1024), inline: true },
+      { name: "Discord", value: input.discordUsername ? escapeMarkdown(input.discordUsername) : "-", inline: true },
+      { name: "Game", value: input.gameName, inline: true },
+      { name: "Item", value: itemText || "-" },
+      { name: "Total", value: formatRupiah(input.totalPrice), inline: true },
+      { name: "Dipesan", value: input.orderDateLabel, inline: true },
+    ],
+    footer: FOOTER,
+  };
+  return {
+    embeds: [embed],
+    ...(input.adminUrl ? { components: [linkButtonRow(input.adminUrl, "Buka di panel admin")] } : {}),
+    allowed_mentions: { parse: [] },
+  };
+}
+
+/** URL detail order di panel admin dari DOMAIN_URL; null bila tidak diisi / tidak valid. */
+export function adminOrderUrl(domainUrl: string | undefined | null, orderId: number): string | null {
+  if (!domainUrl) return null;
+  try {
+    const url = new URL(`/admin/orders/${orderId}`, domainUrl.trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }

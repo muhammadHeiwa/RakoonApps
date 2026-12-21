@@ -36,7 +36,7 @@ Aplikasi web toko jasa joki game. Fokus awal **Honkai: Star Rail (HSR)**, tetapi
 
 ### Order
 - Order dibuat **admin** (Input order) atau **pelanggan sendiri** (self order). `tb_order.admin_id` NULL = self order.
-- **Self order** (tombol "Pesan sekarang" di simulasi): 1 akun game, isi UID game, nama, username Discord (wajib), Discord User ID dan server (opsional). Harga dihitung ulang di server dan ditolak bila berbeda dengan yang dilihat pelanggan. Produk harga manual tidak bisa self order (diarahkan ke Discord). Data pelanggan lama tidak pernah diubah dari self order. Maks. 3 self order belum dibayar per UID + rate limit per IP. Tanggal mulai item dan estimasi diisi admin.
+- **Self order** (tombol "Pesan sekarang" di simulasi): 1 akun game, isi UID game, nama, username Discord (wajib), Discord User ID dan server (opsional). Harga dihitung ulang di server dan ditolak bila berbeda dengan yang dilihat pelanggan. Produk harga manual tidak bisa self order (diarahkan ke Discord). Data pelanggan lama tidak pernah diubah dari self order. Maks. 3 self order belum dibayar per UID + rate limit per IP. Tanggal mulai item dan estimasi diisi admin. Setiap self order baru dikirim sebagai notifikasi ke channel admin Discord (`DISCORD_ORDER_NOTIFY_CHANNEL_ID`, lihat `discord.md`).
 - Self order yang belum dibayar **24 jam** dibatalkan cron (`scripts/cancel-unpaid-orders.ts`), kecuali ada bukti yang menunggu atau baru diperiksa < 24 jam lalu. Order input admin tidak tersentuh.
 - Satu order bisa untuk beberapa akun game pelanggan yang sama (`tb_order_account`). Setiap baris detail menunjuk ke satu akun.
 - Nama dan harga produk **disalin** ke `tb_order_detail` saat order dibuat.
@@ -146,6 +146,7 @@ DISCORD_TICKET_CATEGORY_ID=
 DISCORD_ADMIN_ROLE_ID=
 DISCORD_APPLICATION_ID=
 DISCORD_PUBLIC_KEY=
+DISCORD_ORDER_NOTIFY_CHANNEL_ID=
 PROOF_STORAGE_DIR=./storage/proofs
 APP_TIMEZONE=Asia/Jakarta
 ```

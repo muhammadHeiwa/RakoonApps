@@ -15,6 +15,8 @@ Semua aksi dipicu admin dari panel:
 2. **Kirim update / broadcast progres**: admin menulis pesannya sendiri, aplikasi mengirim ke channel tiket. Mention pelanggan memakai `tb_order.discord_user_id`. Bisa juga dari form log progres ("Kirim juga ke tiket Discord").
 3. **Tutup tiket**: hapus/arsipkan channel, lalu isi `tb_order_account.ticket_closed_at`.
 
+Pengecualian otomatis (keputusan pemilik): **notifikasi self order baru** (`order-notify.ts`) ke channel admin `DISCORD_ORDER_NOTIFY_CHANNEL_ID` (kosong = mati), dikirim lewat `after()` setelah self order tersimpan; gagal kirim tidak membatalkan order. Embed: kode order, nama pelanggan, username Discord, game, item tingkat atas + qty, total, waktu pesan, tombol link ke `${DOMAIN_URL}/admin/orders/{id}`. **Tanpa UID game** dan tanpa mention. Order input admin tidak dikirim. Log satu baris JSON `self_order_notify` (order id, hasil, error). Bot butuh *View Channel*, *Send Messages*, *Embed Links* di channel itu.
+
 Aturan:
 - Channel tiket adalah tempat pelanggan memberikan kredensial login. **Aplikasi tidak pernah membaca, menyimpan, atau me-log isi pesan di channel tiket.**
 - Isi pesan update/broadcast sepenuhnya ditentukan admin. Pengecualian (keputusan pemilik): saat tiket dibuat, bot otomatis mengirim pesan sambutan yang men-tag pelanggan, berisi kode order dan langkah cek status pesanan di `${DOMAIN_URL}/cek-pesanan`. Pesan dikirim sebagai embed.

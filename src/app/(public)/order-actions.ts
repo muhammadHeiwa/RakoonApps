@@ -1,9 +1,11 @@
 "use server";
 
+import { after } from "next/server";
 import type { ActionResult } from "@/lib/action-result";
 import type { SelfOrderInput } from "@/lib/validation/order";
 import { publicAction } from "@/server/action";
 import { getClientIp } from "@/server/client-ip";
+import { notifyNewSelfOrder } from "@/server/discord/order-notify";
 import { checkRateLimit, hitRateLimit } from "@/server/rate-limit";
 import { createSelfOrder } from "@/server/services/order";
 import { OrderNotFoundError, submitPaymentProof } from "@/server/services/payment-submission";
@@ -26,8 +28,10 @@ export async function createSelfOrderAction(
     const key = `self-order:ip:${await getClientIp()}`;
     const limit = checkRateLimit(key, MAX_ORDERS_PER_IP);
     if (!limit.allowed) return tooMany(limit.retryAfterSec);
-    const { orderCode, totalPrice } = await createSelfOrder(input);
+    const { orderId, orderCode, totalPrice } = await createSelfOrder(input);
     hitRateLimit(key, HOUR_MS);
+    // Notifikasi channel admin Discord, dikirim setelah respons agar pelanggan tidak menunggu.
+    after(() => notifyNewSelfOrder(orderId));
     return { ok: true, data: { orderCode, totalPrice } };
   });
 }
