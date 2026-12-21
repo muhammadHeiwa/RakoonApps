@@ -105,14 +105,14 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     imageUrl: "https://drive.google.com/uc?export=view&id=1wN8u6gGesb2wg-OyPbc4Hyl_xBkHZgYX",
     rarity: "secret",
     description: "FILE TERLARANG, HARAP SEGERA TAKEDOWN",
-    chance: 0.0676767,
+    chance: 0.000676767,
   },
   {
     name: "ADAM ALTEREGO YANG TERSEMBUNYI",
     imageUrl: "https://drive.google.com/uc?export=view&id=1fGFxApVHQGjZRffTHmvt_CKXM91iVW0V",
     rarity: "epic",
     description: "Konon saat kamu bertemu dengannya, IQ kamu mines 1",
-    chance: 0.018,
+    chance: 0.89,
   },
   {
     name: "SO IMUT LU MINT",
@@ -161,7 +161,7 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     imageUrl: "https://drive.google.com/uc?export=view&id=1DSVXivc8d9c_YGtdssv3WE8DfDS9Q6Q7",
     rarity: "secret",
     description: "Sosok bijaksana yang hanya muncul untuk orang-orang terpilih!",
-    chance: 0.002141251,
+    chance: 0.0002141251,
   },
   {
     name: "PANCIMEN",
@@ -364,14 +364,14 @@ export const GACHA_POOL: readonly GachaPrize[] = [
     imageUrl: "https://drive.google.com/uc?export=view&id=1tCjeDHNxROvt7yIkTyKLUpaOUeJ-hawW",
     rarity: "epic",
     description: "POV moment ketika reaksi gua liat foto ini bilek!",
-    chance: 0.018,
+    chance: 0.078,
   },
   {
     name: "SIDE BY SIDE KUCING & KECOA",
     imageUrl: "https://drive.google.com/uc?export=view&id=1-3lw-Rt0gw7UHVh4KwqQcXfk6wJ3YZJV",
     rarity: "epic",
     description: "Bro say dia kembarannya",
-    chance: 0.018,
+    chance: 0.098,
   },
   {
     name: "LASER ASELI",
